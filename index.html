@@ -1,691 +1,2079 @@
 <!DOCTYPE html>
 <html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#EDF0F2">
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icon-192.png">
-<link rel="apple-touch-icon" href="icon-180.png">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Run Log">
-<title>Run Log</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
-<style>
-:root{--bg:#EDF0F2;--card:#fff;--ink:#10202B;--mute:#5B6B77;--line:#D5DCE1;--go:#0A7C5A;--stop:#B42318;--num:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;--txt:Barlow,system-ui,sans-serif}
-@media (prefers-color-scheme:dark){:root:not([data-theme]){--bg:#12191F;--card:#1B252D;--ink:#EAF0F4;--mute:#97A6B1;--line:#2C3943;--go:#2BB88A;--stop:#F0685C}}
-:root[data-theme=dark]{--bg:#12191F;--card:#1B252D;--ink:#EAF0F4;--mute:#97A6B1;--line:#2C3943;--go:#2BB88A;--stop:#F0685C}
-:root[data-theme=light]{--bg:#EDF0F2;--card:#fff;--ink:#10202B;--mute:#5B6B77;--line:#D5DCE1;--go:#0A7C5A;--stop:#B42318}
-*{box-sizing:border-box;margin:0}
-html,body{height:100%}
-body{background:var(--bg);color:var(--ink);font:16px/1.45 var(--txt);padding:env(safe-area-inset-top) 0 0;-webkit-tap-highlight-color:transparent}
-main{max-width:520px;margin:0 auto;padding:16px 16px calc(88px + env(safe-area-inset-bottom))}
-section{display:none}section.on{display:block}
-h1{font:700 22px var(--txt);margin-bottom:12px}
-h2{font:600 15px var(--txt);margin:20px 0 8px}
-.big{font:700 clamp(88px,30vw,132px)/.95 var(--num);font-variant-numeric:tabular-nums;letter-spacing:-1px}
-.lbl{color:var(--mute);font-size:14px}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:20px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
-.card b{display:block;font:700 40px/1.05 var(--num);font-variant-numeric:tabular-nums}
-.status{min-height:22px;margin:8px 0;color:var(--mute);font-size:14px}
-.btns{display:flex;gap:12px;margin-top:20px}
-button{font:600 18px var(--txt);border:0;border-radius:10px;padding:16px;flex:1;background:var(--ink);color:var(--bg);min-height:56px}
-button.go{background:var(--go);color:#fff}button.stop{background:var(--stop);color:#fff}
-button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
-button:focus-visible,.tab:focus-visible,.row:focus-visible{outline:3px solid var(--go);outline-offset:2px}
-nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
-.tab{flex:1;padding:14px;text-align:center;font-weight:600;color:var(--mute);background:none;border:0;border-radius:0;min-height:52px;font-size:16px}
-.tab.on{color:var(--go);box-shadow:inset 0 3px 0 var(--go)}
-.row{display:flex;justify-content:space-between;align-items:center;width:100%;text-align:left;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:8px;font-weight:400;min-height:0}
-.row .d{font:700 26px var(--num)}
-canvas{width:100%;height:280px;background:var(--card);border:1px solid var(--line);border-radius:10px;display:block}
-.split{display:grid;grid-template-columns:44px 1fr 56px;gap:8px;align-items:center;margin:5px 0;font-variant-numeric:tabular-nums}
-.bar{height:20px;background:var(--go);border-radius:4px;min-width:4px}
-.bar.f{background:#1D6FD6}.bar.s{background:var(--stop)}
-.ana li{margin:0 0 8px 18px}
-.legend{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mute);margin-top:6px}
-.legend i{flex:1;height:8px;border-radius:4px;background:linear-gradient(90deg,hsl(140 70% 40%),hsl(60 80% 45%),hsl(0 75% 48%))}
-.small{font-size:13px;color:var(--mute);margin-top:16px}
-.mapwrap{position:relative}
-#lmap{height:300px;border:1px solid var(--line);border-radius:10px;background:var(--card);z-index:0}
-.ov{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:var(--card);border-radius:10px;z-index:500;color:var(--mute);font-weight:600}
-.opt{margin:10px 0}.opt .lbl{display:block;margin-bottom:4px}
-.seg{display:flex;gap:8px;flex-wrap:wrap}.seg button{flex:1;min-height:44px;font-size:15px;padding:8px}
-.seg button.on{background:var(--ink);color:var(--bg)}
-#cap{font:16px var(--txt);padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);width:100%;margin-top:6px}
-html,body{overscroll-behavior-y:none}
-#sheet{position:fixed;inset:0;z-index:1500;background:var(--bg);flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
-.sh-top{display:flex;justify-content:space-between;align-items:center;padding:8px 16px}
-.sh-top b{font:700 18px var(--txt)}
-.sh-top button{flex:none;min-height:40px;padding:8px 18px;font-size:16px}
-#pv{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:4px 16px}
-#share{display:block;width:auto;height:auto;border:1px solid var(--line);border-radius:6px;background:repeating-conic-gradient(#ccc 0 25%,#eee 0 50%) 0/20px 20px}
-.sh-ctl{background:var(--card);border-top:1px solid var(--line);padding:10px 16px 12px}
-.tabs{display:flex;gap:4px;margin-bottom:10px}
-.tabs button{flex:1;min-height:40px;padding:6px;font-size:15px;background:transparent;color:var(--mute);border-radius:8px}
-.tabs button.on{background:var(--bg);color:var(--ink)}
-.sh-ctl .opt{margin:0 0 8px}.sh-ctl #cap{margin-top:0}
-.sh-act{display:flex;gap:10px;margin-top:6px}.sh-act button{min-height:50px;padding:10px;font-size:17px}
-button{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
-.btns{flex-wrap:wrap}.wide{flex:1 1 100%}
-.hold{position:relative;overflow:hidden}
-.hold::after{content:"";position:absolute;left:0;top:0;bottom:0;width:0;background:rgba(255,255,255,.35)}
-.hold.holding::after{width:100%;transition:width 1.5s linear}
-#lock{position:fixed;inset:0;z-index:2000;background:var(--bg);flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center;user-select:none;-webkit-user-select:none}
-#lock .lk{display:flex;gap:40px;margin:24px 0}#lock b{display:block;font:700 56px var(--num)}#lock .btns{width:100%;max-width:420px}
-section.on{animation:fade .25s ease}
-@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
-@media (prefers-reduced-motion:reduce){section.on{animation:none}}
-.rtop{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}.rtop h1{margin:0}
-.gps{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:99px;padding:6px 12px;font-size:14px}
-.gps i{width:10px;height:10px;border-radius:50%;background:#C98A00;display:block;flex:none}
-.startwrap{display:flex;justify-content:center;margin:28px 0 22px}
-#startBtn{width:190px;height:190px;flex:none;border-radius:50%;background:var(--go);color:#fff;font:700 44px var(--num);letter-spacing:2px;box-shadow:0 0 0 10px color-mix(in srgb,var(--go) 22%,transparent)}
-.sw label{display:flex;align-items:center;gap:12px;min-height:44px}.sw input{width:22px;height:22px;accent-color:var(--go)}
-.hero{font:700 clamp(110px,38vw,170px)/.9 var(--num);font-variant-numeric:tabular-nums}
-.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}.row2 .card b{font-size:56px}
-body.paused::after{content:"";position:fixed;inset:0;border:6px solid #C98A00;pointer-events:none;z-index:1000}
-body.paused .hero{opacity:.45}
-.tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:13px;padding:8px}
-.row{gap:12px}.row .mid{flex:1}.row .rt{text-align:right}
-.th{width:72px;height:72px;flex:none;border:0;border-radius:8px;background:var(--bg)}
-.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}.grid3 .card b{font-size:32px}
-.wk{margin-bottom:4px}.wk .grid3{margin-top:4px}.wk b{display:block;font:700 34px var(--num)}
-.mapwrap{margin:0 -16px}#lmap,#map{height:360px;border-radius:0;border-width:1px 0}.ov{border-radius:0}
-#dkm{font-size:clamp(80px,26vw,120px)}
-.chip{display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-left:5px solid var(--mute);border-radius:10px;padding:8px 12px;margin-bottom:8px}
-.chip.g{border-left-color:var(--go)}.chip.w{border-left-color:#C98A00}.chip b{font:700 18px var(--txt)}.chip span{color:var(--mute);font-size:14px}
-#pchart{height:180px}
-summary{font:600 15px var(--txt);margin:14px 0 6px;min-height:44px;display:flex;align-items:center;justify-content:space-between;list-style:none;cursor:pointer}
-summary::-webkit-details-marker{display:none}summary::after{content:"\25BE"}details:not([open]) summary::after{content:"\25B8"}
-#cd{position:fixed;inset:0;z-index:1800;background:var(--bg);display:none;align-items:center;justify-content:center;flex-direction:column}
-#cdn{font:700 clamp(160px,60vw,300px)/1 var(--num)}
-#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(76px + env(safe-area-inset-bottom));background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:99px;font-weight:600;z-index:1900;display:none}
 
-.eff{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}.eff:last-child{border-bottom:0}
-.eff b{font:700 24px var(--num)}.pb{background:var(--go);color:#fff;border-radius:6px;padding:1px 7px;font-size:12px;font-weight:700;margin-left:8px}
-.zbar{display:flex;height:22px;border-radius:6px;overflow:hidden;margin:6px 0 10px}.zbar i{display:block}
-.zl{display:flex;justify-content:space-between;font-size:14px;margin:4px 0}.zl span:first-child::before{content:"";display:inline-block;width:10px;height:10px;border-radius:2px;background:var(--c);margin-right:8px}
-select{font:16px var(--txt);padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);width:100%}
-#cmpChart,#wkbars,#wkpace{height:150px}
-.cmpt{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:14px;margin-top:8px}.cmpt td,.cmpt th{padding:6px 4px;text-align:right}.cmpt td:first-child,.cmpt th:first-child{text-align:left}
-</style>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#EDF0F2">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon-192.png">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Run Log">
+  <title>Run Log</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link
+    href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700&family=Barlow:wght@400;600&display=swap"
+    rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+  <style>
+    :root {
+      --bg: #EDF0F2;
+      --card: #fff;
+      --ink: #10202B;
+      --mute: #5B6B77;
+      --line: #D5DCE1;
+      --go: #0A7C5A;
+      --stop: #B42318;
+      --num: "Barlow Condensed", "Arial Narrow", system-ui, sans-serif;
+      --txt: Barlow, system-ui, sans-serif
+    }
+
+    @media (prefers-color-scheme:dark) {
+      :root:not([data-theme]) {
+        --bg: #12191F;
+        --card: #1B252D;
+        --ink: #EAF0F4;
+        --mute: #97A6B1;
+        --line: #2C3943;
+        --go: #2BB88A;
+        --stop: #F0685C
+      }
+    }
+
+    :root[data-theme=dark] {
+      --bg: #12191F;
+      --card: #1B252D;
+      --ink: #EAF0F4;
+      --mute: #97A6B1;
+      --line: #2C3943;
+      --go: #2BB88A;
+      --stop: #F0685C
+    }
+
+    :root[data-theme=light] {
+      --bg: #EDF0F2;
+      --card: #fff;
+      --ink: #10202B;
+      --mute: #5B6B77;
+      --line: #D5DCE1;
+      --go: #0A7C5A;
+      --stop: #B42318
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0
+    }
+
+    html,
+    body {
+      height: 100%
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--ink);
+      font: 16px/1.45 var(--txt);
+      padding: env(safe-area-inset-top) 0 0;
+      -webkit-tap-highlight-color: transparent
+    }
+
+    main {
+      max-width: 520px;
+      margin: 0 auto;
+      padding: 16px 16px calc(88px + env(safe-area-inset-bottom))
+    }
+
+    section {
+      display: none
+    }
+
+    section.on {
+      display: block
+    }
+
+    h1 {
+      font: 700 22px var(--txt);
+      margin-bottom: 12px
+    }
+
+    h2 {
+      font: 600 15px var(--txt);
+      margin: 20px 0 8px
+    }
+
+    .big {
+      font: 700 clamp(88px, 30vw, 132px)/.95 var(--num);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -1px
+    }
+
+    .lbl {
+      color: var(--mute);
+      font-size: 14px
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-top: 20px
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 12px 14px
+    }
+
+    .card b {
+      display: block;
+      font: 700 40px/1.05 var(--num);
+      font-variant-numeric: tabular-nums
+    }
+
+    .status {
+      min-height: 22px;
+      margin: 8px 0;
+      color: var(--mute);
+      font-size: 14px
+    }
+
+    .btns {
+      display: flex;
+      gap: 12px;
+      margin-top: 20px
+    }
+
+    button {
+      font: 600 18px var(--txt);
+      border: 0;
+      border-radius: 10px;
+      padding: 16px;
+      flex: 1;
+      background: var(--ink);
+      color: var(--bg);
+      min-height: 56px
+    }
+
+    button.go {
+      background: var(--go);
+      color: #fff
+    }
+
+    button.stop {
+      background: var(--stop);
+      color: #fff
+    }
+
+    button.ghost {
+      background: transparent;
+      color: var(--ink);
+      border: 1px solid var(--line)
+    }
+
+    button:focus-visible,
+    .tab:focus-visible,
+    .row:focus-visible {
+      outline: 3px solid var(--go);
+      outline-offset: 2px
+    }
+
+    nav {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      display: flex;
+      background: var(--card);
+      border-top: 1px solid var(--line);
+      padding-bottom: env(safe-area-inset-bottom)
+    }
+
+    .tab {
+      flex: 1;
+      padding: 14px;
+      text-align: center;
+      font-weight: 600;
+      color: var(--mute);
+      background: none;
+      border: 0;
+      border-radius: 0;
+      min-height: 52px;
+      font-size: 16px
+    }
+
+    .tab.on {
+      color: var(--go);
+      box-shadow: inset 0 3px 0 var(--go)
+    }
+
+    .row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      width: 100%;
+      text-align: left;
+      background: var(--card);
+      color: var(--ink);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 8px;
+      font-weight: 400;
+      min-height: 0
+    }
+
+    .row .d {
+      font: 700 26px var(--num)
+    }
+
+    canvas {
+      width: 100%;
+      height: 280px;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      display: block
+    }
+
+    .split {
+      display: grid;
+      grid-template-columns: 44px 1fr 56px;
+      gap: 8px;
+      align-items: center;
+      margin: 5px 0;
+      font-variant-numeric: tabular-nums
+    }
+
+    .bar {
+      height: 20px;
+      background: var(--go);
+      border-radius: 4px;
+      min-width: 4px
+    }
+
+    .bar.f {
+      background: #1D6FD6
+    }
+
+    .bar.s {
+      background: var(--stop)
+    }
+
+    .ana li {
+      margin: 0 0 8px 18px
+    }
+
+    .legend {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      color: var(--mute);
+      margin-top: 6px
+    }
+
+    .legend i {
+      flex: 1;
+      height: 8px;
+      border-radius: 4px;
+      background: linear-gradient(90deg, hsl(140 70% 40%), hsl(60 80% 45%), hsl(0 75% 48%))
+    }
+
+    .small {
+      font-size: 13px;
+      color: var(--mute);
+      margin-top: 16px
+    }
+
+    .mapwrap {
+      position: relative
+    }
+
+    #lmap {
+      height: 300px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--card);
+      z-index: 0
+    }
+
+    .ov {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--card);
+      border-radius: 10px;
+      z-index: 500;
+      color: var(--mute);
+      font-weight: 600
+    }
+
+    .opt {
+      margin: 10px 0
+    }
+
+    .opt .lbl {
+      display: block;
+      margin-bottom: 4px
+    }
+
+    .seg {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap
+    }
+
+    .seg button {
+      flex: 1;
+      min-height: 44px;
+      font-size: 15px;
+      padding: 8px
+    }
+
+    .seg button.on {
+      background: var(--ink);
+      color: var(--bg)
+    }
+
+    #cap {
+      font: 16px var(--txt);
+      padding: 12px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--card);
+      color: var(--ink);
+      width: 100%;
+      margin-top: 6px
+    }
+
+    html,
+    body {
+      overscroll-behavior-y: none
+    }
+
+    #sheet {
+      position: fixed;
+      inset: 0;
+      z-index: 1500;
+      background: var(--bg);
+      flex-direction: column;
+      padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom)
+    }
+
+    .sh-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 16px
+    }
+
+    .sh-top b {
+      font: 700 18px var(--txt)
+    }
+
+    .sh-top button {
+      flex: none;
+      min-height: 40px;
+      padding: 8px 18px;
+      font-size: 16px
+    }
+
+    #pv {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 4px 16px
+    }
+
+    #share {
+      display: block;
+      width: auto;
+      height: auto;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: repeating-conic-gradient(#ccc 0 25%, #eee 0 50%) 0/20px 20px
+    }
+
+    .sh-ctl {
+      background: var(--card);
+      border-top: 1px solid var(--line);
+      padding: 10px 16px 12px
+    }
+
+    .tabs {
+      display: flex;
+      gap: 4px;
+      margin-bottom: 10px
+    }
+
+    .tabs button {
+      flex: 1;
+      min-height: 40px;
+      padding: 6px;
+      font-size: 15px;
+      background: transparent;
+      color: var(--mute);
+      border-radius: 8px
+    }
+
+    .tabs button.on {
+      background: var(--bg);
+      color: var(--ink)
+    }
+
+    .sh-ctl .opt {
+      margin: 0 0 8px
+    }
+
+    .sh-ctl #cap {
+      margin-top: 0
+    }
+
+    .sh-act {
+      display: flex;
+      gap: 10px;
+      margin-top: 6px
+    }
+
+    .sh-act button {
+      min-height: 50px;
+      padding: 10px;
+      font-size: 17px
+    }
+
+    button {
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      touch-action: manipulation
+    }
+
+    .btns {
+      flex-wrap: wrap
+    }
+
+    .wide {
+      flex: 1 1 100%
+    }
+
+    .hold {
+      position: relative;
+      overflow: hidden
+    }
+
+    .hold::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 0;
+      background: rgba(255, 255, 255, .35)
+    }
+
+    .hold.holding::after {
+      width: 100%;
+      transition: width 1.5s linear
+    }
+
+    #lock {
+      position: fixed;
+      inset: 0;
+      z-index: 2000;
+      background: var(--bg);
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      text-align: center;
+      user-select: none;
+      -webkit-user-select: none
+    }
+
+    #lock .lk {
+      display: flex;
+      gap: 40px;
+      margin: 24px 0
+    }
+
+    #lock b {
+      display: block;
+      font: 700 56px var(--num)
+    }
+
+    #lock .btns {
+      width: 100%;
+      max-width: 420px
+    }
+
+    section.on {
+      animation: fade .25s ease
+    }
+
+    @keyframes fade {
+      from {
+        opacity: 0;
+        transform: translateY(6px)
+      }
+
+      to {
+        opacity: 1;
+        transform: none
+      }
+    }
+
+    @media (prefers-reduced-motion:reduce) {
+      section.on {
+        animation: none
+      }
+    }
+
+    .rtop {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 4px
+    }
+
+    .rtop h1 {
+      margin: 0
+    }
+
+    .gps {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 99px;
+      padding: 6px 12px;
+      font-size: 14px
+    }
+
+    .gps i {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #C98A00;
+      display: block;
+      flex: none
+    }
+
+    .startwrap {
+      display: flex;
+      justify-content: center;
+      margin: 28px 0 22px
+    }
+
+    #startBtn {
+      width: 190px;
+      height: 190px;
+      flex: none;
+      border-radius: 50%;
+      background: var(--go);
+      color: #fff;
+      font: 700 44px var(--num);
+      letter-spacing: 2px;
+      box-shadow: 0 0 0 10px color-mix(in srgb, var(--go) 22%, transparent)
+    }
+
+    .sw label {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-height: 44px
+    }
+
+    .sw input {
+      width: 22px;
+      height: 22px;
+      accent-color: var(--go)
+    }
+
+    .hero {
+      font: 700 clamp(110px, 38vw, 170px)/.9 var(--num);
+      font-variant-numeric: tabular-nums
+    }
+
+    .row2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-top: 16px
+    }
+
+    .row2 .card b {
+      font-size: 56px
+    }
+
+    body.paused::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      border: 6px solid #C98A00;
+      pointer-events: none;
+      z-index: 1000
+    }
+
+    body.paused .hero {
+      opacity: .45
+    }
+
+    .tab {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      font-size: 13px;
+      padding: 8px
+    }
+
+    .row {
+      gap: 12px
+    }
+
+    .row .mid {
+      flex: 1
+    }
+
+    .row .rt {
+      text-align: right
+    }
+
+    .th {
+      width: 72px;
+      height: 72px;
+      flex: none;
+      border: 0;
+      border-radius: 8px;
+      background: var(--bg)
+    }
+
+    .grid3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-top: 12px
+    }
+
+    .grid3 .card b {
+      font-size: 32px
+    }
+
+    .wk {
+      margin-bottom: 4px
+    }
+
+    .wk .grid3 {
+      margin-top: 4px
+    }
+
+    .wk b {
+      display: block;
+      font: 700 34px var(--num)
+    }
+
+    .mapwrap {
+      margin: 0 -16px
+    }
+
+    #lmap,
+    #map {
+      height: 360px;
+      border-radius: 0;
+      border-width: 1px 0
+    }
+
+    .ov {
+      border-radius: 0
+    }
+
+    #dkm {
+      font-size: clamp(80px, 26vw, 120px)
+    }
+
+    .chip {
+      display: flex;
+      flex-direction: column;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-left: 5px solid var(--mute);
+      border-radius: 10px;
+      padding: 8px 12px;
+      margin-bottom: 8px
+    }
+
+    .chip.g {
+      border-left-color: var(--go)
+    }
+
+    .chip.w {
+      border-left-color: #C98A00
+    }
+
+    .chip b {
+      font: 700 18px var(--txt)
+    }
+
+    .chip span {
+      color: var(--mute);
+      font-size: 14px
+    }
+
+    #pchart {
+      height: 180px
+    }
+
+    summary {
+      font: 600 15px var(--txt);
+      margin: 14px 0 6px;
+      min-height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      list-style: none;
+      cursor: pointer
+    }
+
+    summary::-webkit-details-marker {
+      display: none
+    }
+
+    summary::after {
+      content: "\25BE"
+    }
+
+    details:not([open]) summary::after {
+      content: "\25B8"
+    }
+
+    #cd {
+      position: fixed;
+      inset: 0;
+      z-index: 1800;
+      background: var(--bg);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column
+    }
+
+    #cdn {
+      font: 700 clamp(160px, 60vw, 300px)/1 var(--num)
+    }
+
+    #toast {
+      position: fixed;
+      left: 50%;
+      transform: translateX(-50%);
+      bottom: calc(76px + env(safe-area-inset-bottom));
+      background: var(--ink);
+      color: var(--bg);
+      padding: 10px 18px;
+      border-radius: 99px;
+      font-weight: 600;
+      z-index: 1900;
+      display: none
+    }
+
+    .eff {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--line)
+    }
+
+    .eff:last-child {
+      border-bottom: 0
+    }
+
+    .eff b {
+      font: 700 24px var(--num)
+    }
+
+    .pb {
+      background: var(--go);
+      color: #fff;
+      border-radius: 6px;
+      padding: 1px 7px;
+      font-size: 12px;
+      font-weight: 700;
+      margin-left: 8px
+    }
+
+    .zbar {
+      display: flex;
+      height: 22px;
+      border-radius: 6px;
+      overflow: hidden;
+      margin: 6px 0 10px
+    }
+
+    .zbar i {
+      display: block
+    }
+
+    .zl {
+      display: flex;
+      justify-content: space-between;
+      font-size: 14px;
+      margin: 4px 0
+    }
+
+    .zl span:first-child::before {
+      content: "";
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 2px;
+      background: var(--c);
+      margin-right: 8px
+    }
+
+    select {
+      font: 16px var(--txt);
+      padding: 12px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--card);
+      color: var(--ink);
+      width: 100%
+    }
+
+    #cmpChart,
+    #wkbars,
+    #wkpace {
+      height: 150px
+    }
+
+    .cmpt {
+      width: 100%;
+      border-collapse: collapse;
+      font-variant-numeric: tabular-nums;
+      font-size: 14px;
+      margin-top: 8px
+    }
+
+    .cmpt td,
+    .cmpt th {
+      padding: 6px 4px;
+      text-align: right
+    }
+
+    .cmpt td:first-child,
+    .cmpt th:first-child {
+      text-align: left
+    }
+
+    .ivb {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-radius: 12px;
+      padding: 10px 16px;
+      color: #fff;
+      margin-bottom: 12px;
+      background: #2BB88A
+    }
+
+    .ivb.r {
+      background: #1D6FD6
+    }
+
+    .ivb.wu,
+    .ivb.cd {
+      background: #6B7B88
+    }
+
+    .ivb b {
+      font: 700 28px var(--num);
+      text-transform: uppercase;
+      letter-spacing: 1px
+    }
+
+    .ivb span {
+      margin-left: 10px;
+      opacity: .9
+    }
+
+    .ivt {
+      font: 700 44px var(--num);
+      font-variant-numeric: tabular-nums
+    }
+
+    .tgt {
+      margin-top: 12px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      background: var(--card);
+      border: 1px solid var(--line);
+      font-weight: 600
+    }
+
+    .tgt.ok {
+      border-color: var(--go);
+      color: var(--go)
+    }
+
+    .tgt.slow {
+      border-color: #C98A00;
+      color: #C98A00
+    }
+
+    .tgt.fast {
+      border-color: var(--stop);
+      color: var(--stop)
+    }
+
+    .frow {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 10px
+    }
+
+    .frow label {
+      display: flex;
+      flex-direction: column;
+      font-size: 14px;
+      color: var(--mute);
+      gap: 4px
+    }
+
+    .in {
+      font: 16px var(--txt);
+      padding: 10px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--card);
+      color: var(--ink);
+      width: 100%
+    }
+
+    .gv {
+      display: block;
+      font: 700 40px/1.05 var(--num)
+    }
+
+    .pn {
+      display: block;
+      font: 700 22px var(--txt)
+    }
+
+    .badges {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px
+    }
+
+    .badge {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 10px 12px;
+      opacity: .6;
+      display: flex;
+      flex-direction: column;
+      gap: 2px
+    }
+
+    .badge.on {
+      opacity: 1;
+      border-color: var(--go)
+    }
+
+    .badge b {
+      font-size: 15px
+    }
+
+    .badge span {
+      font-size: 13px;
+      color: var(--mute)
+    }
+
+    .badge em {
+      font-style: normal;
+      font-size: 13px;
+      color: var(--go);
+      font-weight: 600
+    }
+
+    #hm,
+    #hmc {
+      height: 300px;
+      border: 1px solid var(--line);
+      border-width: 1px 0;
+      border-radius: 0;
+      background: var(--card);
+      z-index: 0
+    }
+
+    input[type=range] {
+      width: 100%;
+      accent-color: var(--go)
+    }
+  </style>
 </head>
+
 <body>
-<main>
-<section id="rec" class="on">
-  <div class="rtop"><h1>Run</h1><div class="gps" id="gps"><i></i><span id="gtxt">Searching for GPS…</span></div></div>
-  <div id="pre">
-    <div class="startwrap"><button id="startBtn" aria-label="Start run">START</button></div>
-    <div class="card sw">
-      <label><input type="checkbox" id="oAuto"> Auto-pause when I stop</label>
-      <label><input type="checkbox" id="oVoice"> Spoken update every km</label>
-      <div class="opt" style="margin:6px 0 0"><span class="lbl">Theme</span><div class="seg" id="thSeg"></div></div>
+  <main>
+    <section id="rec" class="on">
+      <div class="rtop">
+        <h1>Run</h1>
+        <div class="gps" id="gps"><i></i><span id="gtxt">Searching for GPS…</span></div>
+      </div>
+      <div id="pre">
+        <div class="startwrap"><button id="startBtn" aria-label="Start run">START</button></div>
+        <div class="lbl" id="goalLine" style="text-align:center;margin-bottom:10px"></div>
+        <div class="card" id="planBox" style="display:none;margin-bottom:12px"></div>
+        <p class="small" id="setupSum" style="margin:0 0 10px;text-align:center"></p>
+        <details class="card" id="setup" style="margin-bottom:12px">
+          <summary style="margin-top:0">Run setup: intervals and target pace</summary>
+          <div class="opt"><span class="lbl">Mode</span>
+            <div class="seg" id="modeSeg"></div>
+          </div>
+          <div id="ivBox" style="display:none">
+            <div class="seg" id="presets" style="margin-bottom:6px"></div>
+            <div class="frow">
+              <label>Warm-up (min)<input class="in" id="ivWarm" inputmode="numeric"></label>
+              <label>Cool-down (min)<input class="in" id="ivCool" inputmode="numeric"></label>
+              <label>Work (mm:ss)<input class="in" id="ivWork"></label>
+              <label>Rest (mm:ss)<input class="in" id="ivRest"></label>
+              <label>Rounds<input class="in" id="ivRounds" inputmode="numeric"></label>
+            </div>
+          </div>
+          <div class="frow">
+            <label>Target pace (/km)<input class="in" id="tpIn" placeholder="off, e.g. 5:30"></label>
+            <label>Alert margin (s/km)<select id="tolSel">
+                <option>5</option>
+                <option>10</option>
+                <option>15</option>
+              </select></label>
+            <label>Distance goal (km)<input class="in" id="dgIn" placeholder="off" inputmode="decimal"></label>
+          </div>
+          <button class="ghost" id="clrPend" style="display:none;margin-top:10px;min-height:44px;font-size:15px">Clear
+            plan session</button>
+        </details>
+        <div class="card sw">
+          <label><input type="checkbox" id="oAuto"> Auto-pause when I stop</label>
+          <label><input type="checkbox" id="oVoice"> Spoken update every km</label>
+          <details id="vdet">
+            <summary style="margin:6px 0">Voice and volume</summary>
+            <div class="frow" style="grid-template-columns:1fr">
+              <label>Voice<select id="vSel"></select></label>
+              <label>Volume<input type="range" id="vVol" min="0.2" max="1" step="0.1"></label>
+              <label>Speed<input type="range" id="vRate" min="0.7" max="1.4" step="0.1"></label>
+            </div>
+            <button class="ghost" id="vTest" style="margin:8px 0;min-height:44px;font-size:15px">Test voice and
+              beep</button>
+          </details>
+          <div class="opt" style="margin:6px 0 0"><span class="lbl">Theme</span>
+            <div class="seg" id="thSeg"></div>
+          </div>
+        </div>
+      </div>
+      <div id="live" style="display:none">
+        <div id="ivb" class="ivb" style="display:none">
+          <div><b id="ivn"></b><span id="ivr"></span></div>
+          <div class="ivt" id="ivt"></div>
+        </div>
+        <div class="lbl">Distance (km)</div>
+        <div class="hero" id="dist">0.00</div>
+        <div class="row2">
+          <div class="card"><span class="lbl">Pace /km</span><b id="pace">--</b></div>
+          <div class="card"><span class="lbl">Time</span><b id="time">0:00</b></div>
+        </div>
+        <div class="lbl" style="margin-top:12px">Average pace <span id="avg">--</span> /km</div>
+        <div id="tgt" class="tgt" style="display:none"></div>
+      </div>
+      <div id="recover" class="card" style="display:none;margin-top:20px">
+        <p id="rtxt"></p>
+        <div class="btns" id="rbtn"></div>
+      </div>
+      <div class="status" id="status">Tap Start, then keep this screen open while you run.</div>
+      <div class="btns" id="btns"></div>
+      <div id="install" class="card" style="display:none;margin-top:16px">
+        <p id="itxt"></p>
+        <div class="btns" id="ibtn"></div>
+      </div>
+      <p class="small">Your runs are saved only on this phone. Use Export GPX on a run to back it up.</p>
+    </section>
+
+    <section id="hist">
+      <div class="rtop">
+        <h1>History</h1><button class="ghost" id="impGpx"
+          style="flex:none;width:auto;min-height:40px;padding:6px 14px;font-size:15px">Import GPX</button>
+      </div><input type="file" id="gpxFile" accept=".gpx,application/gpx+xml,text/xml,.xml" hidden>
+      <div id="list"></div>
+    </section>
+
+    <section id="goals">
+      <h1>Goals</h1>
+      <div class="card" id="goalCard"></div>
+      <h2>Training plan</h2>
+      <div id="planCard"></div>
+      <h2>Achievements</h2>
+      <div class="badges" id="badges"></div>
+      <details open>
+        <summary>Where you've run</summary>
+        <p class="lbl" id="hmNote"></p>
+        <div class="mapwrap">
+          <div id="hm"></div><canvas id="hmc" style="display:none"></canvas>
+        </div>
+      </details>
+    </section>
+
+    <section id="det">
+      <button class="ghost" id="back"
+        style="flex:none;width:auto;min-height:44px;padding:8px 14px;margin-bottom:12px">Back</button>
+      <div class="mapwrap">
+        <div id="lmap"></div><canvas id="map" style="display:none"></canvas>
+        <div class="ov" id="ov">Building your map…</div>
+      </div>
+      <div class="legend"><span>Fast</span><i></i><span>Slow</span></div>
+      <div class="lbl" id="dtitle" style="margin-top:14px"></div>
+      <div class="hero" id="dkm">0.00</div>
+      <div class="lbl">kilometres</div>
+      <div class="grid3" id="dstats"></div>
+      <details open>
+        <summary>Insights</summary>
+        <div id="chips"></div>
+      </details>
+      <details open id="ivSec" style="display:none">
+        <summary>Intervals</summary>
+        <div id="ivOut"></div>
+      </details>
+      <details open>
+        <summary>Best efforts</summary>
+        <div id="effs"></div>
+      </details>
+      <details open>
+        <summary>Effort zones</summary>
+        <div id="zones"></div>
+      </details>
+      <details open>
+        <summary>Pace</summary><canvas id="pchart"></canvas>
+      </details>
+      <details open>
+        <summary>Splits per km</summary>
+        <div id="splits"></div>
+      </details>
+      <details>
+        <summary>Compare with another run</summary><select id="cmpSel"></select>
+        <div id="cmpOut"></div>
+      </details>
+      <div class="btns"><button class="go" id="openShare">Create share image</button></div>
+      <div class="btns"><button class="ghost" id="gpx">Export GPX</button><button class="ghost" id="del"
+          style="color:var(--stop)">Delete</button></div>
+    </section>
+  </main>
+  <div id="sheet" style="display:none">
+    <div class="sh-top"><b>Share image</b><button class="ghost" id="shDone">Done</button></div>
+    <div id="pv"><canvas id="share"></canvas></div>
+    <div class="sh-ctl">
+      <div class="tabs" id="shTabs"></div>
+      <div id="opts"></div>
+      <div class="sh-act"><button class="ghost" id="saveBtn">Save</button><button class="go"
+          id="shareBtn">Share</button></div>
     </div>
   </div>
-  <div id="live" style="display:none">
-    <div class="lbl">Distance (km)</div><div class="hero" id="dist">0.00</div>
-    <div class="row2"><div class="card"><span class="lbl">Pace /km</span><b id="pace">--</b></div><div class="card"><span class="lbl">Time</span><b id="time">0:00</b></div></div>
-    <div class="lbl" style="margin-top:12px">Average pace <span id="avg">--</span> /km</div>
+  <div id="lock" style="display:none">
+    <div class="lbl" id="ls">Screen locked</div>
+    <div class="big" id="lt">0:00</div>
+    <div class="lbl" id="lph" style="font-size:24px;margin-top:6px"></div>
+    <div class="lk">
+      <div><span class="lbl">km</span><b id="ld">0.00</b></div>
+      <div><span class="lbl">pace /km</span><b id="lp">--</b></div>
+    </div>
+    <div class="btns" id="ub"></div>
   </div>
-  <div id="recover" class="card" style="display:none;margin-top:20px"><p id="rtxt"></p><div class="btns" id="rbtn"></div></div>
-  <div class="status" id="status">Tap Start, then keep this screen open while you run.</div>
-  <div class="btns" id="btns"></div>
-  <div id="install" class="card" style="display:none;margin-top:16px"><p id="itxt"></p><div class="btns" id="ibtn"></div></div>
-  <p class="small">Your runs are saved only on this phone. Use Export GPX on a run to back it up.</p>
-</section>
-
-<section id="hist">
-  <div class="rtop"><h1>History</h1><button class="ghost" id="impGpx" style="flex:none;width:auto;min-height:40px;padding:6px 14px;font-size:15px">Import GPX</button></div><input type="file" id="gpxFile" accept=".gpx,application/gpx+xml,text/xml,.xml" hidden>
-  <div id="list"></div>
-</section>
-
-<section id="det">
-  <button class="ghost" id="back" style="flex:none;width:auto;min-height:44px;padding:8px 14px;margin-bottom:12px">Back</button>
-  <div class="mapwrap"><div id="lmap"></div><canvas id="map" style="display:none"></canvas><div class="ov" id="ov">Building your map…</div></div>
-  <div class="legend"><span>Fast</span><i></i><span>Slow</span></div>
-  <div class="lbl" id="dtitle" style="margin-top:14px"></div>
-  <div class="hero" id="dkm">0.00</div><div class="lbl">kilometres</div>
-  <div class="grid3" id="dstats"></div>
-  <details open><summary>Insights</summary><div id="chips"></div></details>
-  <details open><summary>Best efforts</summary><div id="effs"></div></details>
-  <details open><summary>Effort zones</summary><div id="zones"></div></details>
-  <details open><summary>Pace</summary><canvas id="pchart"></canvas></details>
-  <details open><summary>Splits per km</summary><div id="splits"></div></details>
-  <details><summary>Compare with another run</summary><select id="cmpSel"></select><div id="cmpOut"></div></details>
-  <div class="btns"><button class="go" id="openShare">Create share image</button></div>
-  <div class="btns"><button class="ghost" id="gpx">Export GPX</button><button class="ghost" id="del" style="color:var(--stop)">Delete</button></div>
-</section>
-</main>
-<div id="sheet" style="display:none">
-  <div class="sh-top"><b>Share image</b><button class="ghost" id="shDone">Done</button></div>
-  <div id="pv"><canvas id="share"></canvas></div>
-  <div class="sh-ctl">
-    <div class="tabs" id="shTabs"></div>
-    <div id="opts"></div>
-    <div class="sh-act"><button class="ghost" id="saveBtn">Save</button><button class="go" id="shareBtn">Share</button></div>
+  <div id="cd">
+    <div id="cdn">3</div>
+    <div class="lbl">Tap to cancel</div>
   </div>
-</div>
-<div id="lock" style="display:none"><div class="lbl" id="ls">Screen locked</div><div class="big" id="lt">0:00</div>
-  <div class="lk"><div><span class="lbl">km</span><b id="ld">0.00</b></div><div><span class="lbl">pace /km</span><b id="lp">--</b></div></div>
-  <div class="btns" id="ub"></div></div>
-<div id="cd"><div id="cdn">3</div><div class="lbl">Tap to cancel</div></div>
-<div id="toast"></div>
-<nav>
-  <button class="tab on" data-v="rec"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>Record</button>
-  <button class="tab" data-v="hist"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg>History</button>
-</nav>
+  <div id="toast"></div>
+  <nav>
+    <button class="tab on" data-v="rec"><svg width="24" height="24" viewBox="0 0 24 24" fill="none"
+        stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <circle cx="12" cy="12" r="9" />
+        <circle cx="12" cy="12" r="3" fill="currentColor" />
+      </svg>Record</button>
+    <button class="tab" data-v="hist"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+        stroke-width="2" stroke-linecap="round">
+        <path d="M4 6h16M4 12h16M4 18h10" />
+      </svg>History</button>
+    <button class="tab" data-v="goals"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+        stroke-width="2" stroke-linecap="round">
+        <circle cx="12" cy="12" r="9" />
+        <circle cx="12" cy="12" r="5" />
+        <circle cx="12" cy="12" r="1" fill="currentColor" />
+      </svg>Goals</button>
+  </nav>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script>
-const $=s=>document.querySelector(s), KEY='runlog.v1';
-const load=()=>{try{return JSON.parse(localStorage.getItem(KEY))||[]}catch(e){return[]}};
-const save=a=>{try{localStorage.setItem(KEY,JSON.stringify(a))}catch(e){alert('Could not save: storage is full or blocked.')}};
-const pad=n=>String(n).padStart(2,'0');
-function fmtT(s){s=Math.round(s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60);return h?`${h}:${pad(m)}:${pad(s%60)}`:`${m}:${pad(s%60)}`}
-function fmtP(p){return(!isFinite(p)||p<=0||p>3600)?'--':`${Math.floor(p/60)}:${pad(Math.round(p%60)===60?0:Math.round(p%60))}`}
-function hav(a,b){const R=6371000,r=Math.PI/180,dl=(b.la-a.la)*r,dn=(b.lo-a.lo)*r;
-  const x=Math.sin(dl/2)**2+Math.cos(a.la*r)*Math.cos(b.la*r)*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(x))}
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+  <script>
+    const $ = s => document.querySelector(s), KEY = 'runlog.v1';
+    const load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || [] } catch (e) { return [] } };
+    const save = a => { try { localStorage.setItem(KEY, JSON.stringify(a)) } catch (e) { alert('Could not save: storage is full or blocked.') } };
+    const pad = n => String(n).padStart(2, '0');
+    function fmtT(s) { s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return h ? `${h}:${pad(m)}:${pad(s % 60)}` : `${m}:${pad(s % 60)}` }
+    function fmtP(p) { return (!isFinite(p) || p <= 0 || p > 3600) ? '--' : `${Math.floor(p / 60)}:${pad(Math.round(p % 60) === 60 ? 0 : Math.round(p % 60))}` }
+    function hav(a, b) {
+      const R = 6371000, r = Math.PI / 180, dl = (b.la - a.la) * r, dn = (b.lo - a.lo) * r;
+      const x = Math.sin(dl / 2) ** 2 + Math.cos(a.la * r) * Math.cos(b.la * r) * Math.sin(dn / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(x))
+    }
 
-/* ---------- tabs ---------- */
-function show(v){document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===v));
-  document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t.dataset.v===(v==='det'?'hist':v)));
-  if(v==='hist')renderList();window.scrollTo(0,0);syncPre()}
-document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>show(t.dataset.v));
-$('#back').onclick=()=>show('hist');
+    /* ---------- tabs ---------- */
+    function show(v) {
+      document.querySelectorAll('section').forEach(s => s.classList.toggle('on', s.id === v));
+      document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.dataset.v === (v === 'det' ? 'hist' : v)));
+      if (v === 'hist') renderList(); if (v === 'goals') renderGoals(); if (v === 'rec') renderRec(); window.scrollTo(0, 0); syncPre()
+    }
+    document.querySelectorAll('.tab').forEach(t => t.onclick = () => show(t.dataset.v));
+    $('#back').onclick = () => show('hist');
 
-/* ---------- recording ---------- */
-let st='idle',watch=null,lock=null,tick=null,run=null,startT=0,paused=0,pauseAt=0,newSeg=true,lastAcc=null;
-const elapsed=()=>st==='idle'?0:((st==='paused'?pauseAt:Date.now())-startT-paused)/1000;
+    /* ---------- recording ---------- */
+    let st = 'idle', watch = null, lock = null, tick = null, run = null, startT = 0, paused = 0, pauseAt = 0, newSeg = true, lastAcc = null;
+    const elapsed = () => st === 'idle' ? 0 : ((st === 'paused' ? pauseAt : Date.now()) - startT - paused) / 1000;
 
-function view(){const idle=st==='idle',rec=$('#recover').style.display==='block';
-  $('#pre').style.display=idle&&!rec?'block':'none';$('#live').style.display=idle?'none':'block';
-  document.body.classList.toggle('paused',st==='paused')}
-function buttons(){const b=$('#btns');b.innerHTML='';
-  if(st!=='idle')$('#install').style.display='none';
-  view();syncPre();
-  const add=(t,c,f,h)=>{const x=document.createElement('button');x.textContent=t;x.className=c;
-    if(h){x.classList.add('hold');hold(x,h,f)}else x.onclick=f;b.appendChild(x)};
-  if(st==='running'){add('Pause','',pause);add('Lock','ghost',lockScreen);add('Hold to finish','stop wide',finish,1500)}
-  if(st==='paused'){add('Resume','go',resume);add('Hold to finish','stop wide',finish,1500)}}
+    function view() {
+      const idle = st === 'idle', rec = $('#recover').style.display === 'block';
+      $('#pre').style.display = idle && !rec ? 'block' : 'none'; $('#live').style.display = idle ? 'none' : 'block';
+      document.body.classList.toggle('paused', st === 'paused')
+    }
+    function buttons() {
+      const b = $('#btns'); b.innerHTML = '';
+      if (st !== 'idle') $('#install').style.display = 'none';
+      view(); syncPre();
+      const add = (t, c, f, h) => {
+        const x = document.createElement('button'); x.textContent = t; x.className = c;
+        if (h) { x.classList.add('hold'); hold(x, h, f) } else x.onclick = f; b.appendChild(x)
+      };
+      if (st === 'running') { add('Pause', '', pause); add('Lock', 'ghost', lockScreen); add('Hold to finish', 'stop wide', finish, 1500) }
+      if (st === 'paused') { add('Resume', 'go', resume); add('Hold to finish', 'stop wide', finish, 1500) }
+    }
 
-async function getLock(){try{if('wakeLock'in navigator)lock=await navigator.wakeLock.request('screen')}catch(e){}}
-let hiddenAt=0,noteUntil=0;
-document.addEventListener('visibilitychange',()=>{
-  if(document.visibilityState==='hidden'){hiddenAt=Date.now();saveActive();return}
-  if(st==='running'){getLock();
-    const gap=hiddenAt?(Date.now()-hiddenAt)/1000:0;
-    if(gap>8){run.gaps=(run.gaps||0)+gap;noteUntil=Date.now()+12000;
-      $('#status').textContent=`GPS missed about ${Math.round(gap)} s while the app was in the background. That stretch is filled with a straight line.`}}
-  hiddenAt=0});
+    async function getLock() { try { if ('wakeLock' in navigator) lock = await navigator.wakeLock.request('screen') } catch (e) { } }
+    let hiddenAt = 0, noteUntil = 0;
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') { hiddenAt = Date.now(); saveActive(); return }
+      if (st === 'running') {
+        getLock();
+        const gap = hiddenAt ? (Date.now() - hiddenAt) / 1000 : 0;
+        if (gap > 8) {
+          run.gaps = (run.gaps || 0) + gap; noteUntil = Date.now() + 12000;
+          $('#status').textContent = `GPS missed about ${Math.round(gap)} s while the app was in the background. That stretch is filled with a straight line.`
+        }
+      }
+      hiddenAt = 0
+    });
 
-function start(){
-  if(!('geolocation'in navigator)){$('#status').textContent='This browser has no location support.';return}
-  run={pts:[],dist:0,spoken:0};startT=Date.now();paused=0;newSeg=true;auto=false;lastMove=Date.now();st='running';
-  watch=navigator.geolocation.watchPosition(onPos,onErr,{enableHighAccuracy:true,maximumAge:0,timeout:20000});
-  tick=setInterval(ui,500);getLock();buttons();armLock();
-  $('#status').textContent='Waiting for GPS. Allow location access if asked.'}
-function pause(){auto=false;st='paused';pauseAt=Date.now();clearTimeout(idleT);buttons();$('#status').textContent='Paused. Time and distance are not counting.'}
-function resume(){paused+=Date.now()-pauseAt;st='running';newSeg=true;auto=false;lastMove=Date.now();buttons();armLock();$('#status').textContent=''}
-function finish(){
-  unlock();clearTimeout(idleT);
-  if(st==='paused')paused+=Date.now()-pauseAt;
-  const secs=(Date.now()-startT-paused)/1000;
-  navigator.geolocation.clearWatch(watch);clearInterval(tick);if(lock){lock.release().catch(()=>{});lock=null}
-  const r=run;clearActive();st='idle';run=null;buttons();ui();$('#status').textContent='Tap Start, then keep this screen open while you run.';
-  if(r.dist<100||r.pts.length<5){alert('That run was too short to save (under 100 m).');return}
-  const all=load();const rec={id:Date.now(),date:startT,secs,dist:r.dist,stopped:Math.round(paused/1000),gap:Math.round(r.gaps||0),pts:r.pts.map(p=>[+p.la.toFixed(6),+p.lo.toFixed(6),Math.round(p.e*10)/10,Math.round(p.d)])};
-  all.unshift(rec);save(all);openRun(rec.id);toast('Run saved')}
+    function start() {
+      if (!('geolocation' in navigator)) { $('#status').textContent = 'This browser has no location support.'; return }
+      run = { pts: [], dist: 0, spoken: 0, dg: opts.dgoal || 0, ps: opts.pend || null }; ivIdx = -1; startT = Date.now(); paused = 0; newSeg = true; auto = false; lastMove = Date.now(); st = 'running';
+      if (opts.mode === 'iv') { const ph = buildProg(); if (ph.length) run.iv = { R: opts.iv.rounds, lw: opts.iv.lw, lr: opts.iv.lr, ph } }
+      watch = navigator.geolocation.watchPosition(onPos, onErr, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
+      tick = setInterval(ui, 500); getLock(); buttons(); armLock();
+      $('#status').textContent = 'Waiting for GPS. Allow location access if asked.'
+    }
+    function pause() { auto = false; st = 'paused'; pauseAt = Date.now(); clearTimeout(idleT); buttons(); $('#status').textContent = 'Paused. Time and distance are not counting.' }
+    function resume() { paused += Date.now() - pauseAt; st = 'running'; newSeg = true; auto = false; lastMove = Date.now(); buttons(); armLock(); $('#status').textContent = '' }
+    function finish() {
+      unlock(); clearTimeout(idleT);
+      if (st === 'paused') paused += Date.now() - pauseAt;
+      const secs = (Date.now() - startT - paused) / 1000;
+      navigator.geolocation.clearWatch(watch); clearInterval(tick); if (lock) { lock.release().catch(() => { }); lock = null }
+      const r = run; clearActive(); st = 'idle'; run = null; buttons(); ui(); $('#status').textContent = 'Tap Start, then keep this screen open while you run.';
+      if (r.dist < 100 || r.pts.length < 5) { alert('That run was too short to save (under 100 m).'); return }
+      const all = load(); const rec = { id: Date.now(), date: startT, secs, dist: r.dist, stopped: Math.round(paused / 1000), gap: Math.round(r.gaps || 0), pts: r.pts.map(p => [+p.la.toFixed(6), +p.lo.toFixed(6), Math.round(p.e * 10) / 10, Math.round(p.d)]) };
+      commitRun(rec, r)
+    }
 
-function onErr(e){$('#status').textContent=e.code===1?'Location is blocked. Allow it in your browser settings and try again.':'Looking for a GPS signal. Try moving to open sky.'}
-function onPos(p){
-  const c=p.coords;lastAcc=c.accuracy;gpsUI();
-  if(st==='paused'&&auto&&run&&run.pts.length&&c.accuracy<=25){const l=run.pts[run.pts.length-1];if(hav(l,{la:c.latitude,lo:c.longitude})>=Math.max(10,c.accuracy))autoResume();return}
-  if(st!=='running')return;
-  if(c.accuracy>25){$('#status').textContent='Weak GPS signal. Waiting for a better fix.';return}
-  if(Date.now()>noteUntil)$('#status').textContent='';
-  const pt={la:c.latitude,lo:c.longitude,t:p.timestamp,e:elapsed(),d:run.dist};
-  const last=run.pts[run.pts.length-1];
-  if(last&&!newSeg){
-    const d=hav(last,pt),dt=(pt.t-last.t)/1000;
-    if(d<3)return;                    // GPS jitter while standing still
-    if(dt>0&&d/dt>10)return;          // impossible jump (over 36 km/h)
-    run.dist+=d;pt.d=run.dist;if(dt>0&&d/dt>=.7)lastMove=Date.now()}
-  newSeg=false;run.pts.push(pt);
-  const kmN=Math.floor(run.dist/1000);if(kmN>(run.spoken||0)){run.spoken=kmN;if(opts.voice)announce(kmN)}}
+    function onErr(e) { $('#status').textContent = e.code === 1 ? 'Location is blocked. Allow it in your browser settings and try again.' : 'Looking for a GPS signal. Try moving to open sky.' }
+    function onPos(p) {
+      const c = p.coords; lastAcc = c.accuracy; gpsUI();
+      if (st === 'paused' && auto && run && run.pts.length && c.accuracy <= 25) { const l = run.pts[run.pts.length - 1]; if (hav(l, { la: c.latitude, lo: c.longitude }) >= Math.max(10, c.accuracy)) autoResume(); return }
+      if (st !== 'running') return;
+      if (c.accuracy > 25) { $('#status').textContent = 'Weak GPS signal. Waiting for a better fix.'; return }
+      if (Date.now() > noteUntil) $('#status').textContent = '';
+      const pt = { la: c.latitude, lo: c.longitude, t: p.timestamp, e: elapsed(), d: run.dist };
+      const last = run.pts[run.pts.length - 1];
+      if (last && !newSeg) {
+        const d = hav(last, pt), dt = (pt.t - last.t) / 1000;
+        if (d < 3) return;                    // GPS jitter while standing still
+        if (dt > 0 && d / dt > 10) return;          // impossible jump (over 36 km/h)
+        run.dist += d; pt.d = run.dist; if (dt > 0 && d / dt >= .7) lastMove = Date.now()
+      }
+      newSeg = false; run.pts.push(pt);
+      const kmN = Math.floor(run.dist / 1000); if (kmN > (run.spoken || 0)) { run.spoken = kmN; if (opts.voice) announce(kmN) }
+      if (run.dg && !run.dgDone && run.dist >= run.dg * 1000) { run.dgDone = 1; beep(880, .3); vib([200, 100, 200]); if (opts.voice) say('Distance goal reached') }
+    }
 
-function curPace(){
-  const P=run&&run.pts;if(!P||P.length<2)return NaN;const e=elapsed(),end=P[P.length-1];
-  if(e-end.e>15)return NaN;
-  let i=P.length-1;while(i>0&&end.e-P[i].e<30)i--;
-  const dd=end.d-P[i].d;return dd<10?NaN:(end.e-P[i].e)/(dd/1000)}
-function ui(){const e=elapsed(),d=run?run.dist:0;
-  $('#time').textContent=fmtT(e);$('#dist').textContent=(d/1000).toFixed(2);
-  $('#pace').textContent=st==='running'?fmtP(curPace()):'--';
-  $('#avg').textContent=d>50?fmtP(e/(d/1000)):'--';
-  $('#lt').textContent=$('#time').textContent;$('#ld').textContent=$('#dist').textContent;$('#lp').textContent=$('#pace').textContent;
-  $('#ls').textContent=st==='paused'?'Paused':'Screen locked';
-  gpsUI();
-  if(st==='running'&&opts.auto&&run&&run.pts.length>1&&Date.now()-lastMove>6000)autoPause();
-  if(st!=='idle'&&Date.now()-lastSave>8000)saveActive()}
+    function curPace() {
+      const P = run && run.pts; if (!P || P.length < 2) return NaN; const e = elapsed(), end = P[P.length - 1];
+      if (e - end.e > 15) return NaN;
+      let i = P.length - 1; while (i > 0 && end.e - P[i].e < 30) i--;
+      const dd = end.d - P[i].d; return dd < 10 ? NaN : (end.e - P[i].e) / (dd / 1000)
+    }
+    function ui() {
+      const e = elapsed(), d = run ? run.dist : 0;
+      $('#time').textContent = fmtT(e); $('#dist').textContent = (d / 1000).toFixed(2);
+      $('#pace').textContent = st === 'running' ? fmtP(curPace()) : '--';
+      $('#avg').textContent = d > 50 ? fmtP(e / (d / 1000)) : '--';
+      $('#lt').textContent = $('#time').textContent; $('#ld').textContent = $('#dist').textContent; $('#lp').textContent = $('#pace').textContent;
+      $('#ls').textContent = st === 'paused' ? 'Paused' : 'Screen locked';
+      gpsUI(); ivTick(); paceTick();
+      if (st === 'running' && opts.auto && run && run.pts.length > 1 && Date.now() - lastMove > 6000) autoPause();
+      if (st !== 'idle' && Date.now() - lastSave > 8000) saveActive()
+    }
 
-/* ---------- analysis ---------- */
-function expand(r){return r.pts.map(p=>({la:p[0],lo:p[1],e:p[2],d:p[3]}))}
-function splits(P){
-  const out=[];let k=1,prevE=0,prevD=0,j=0;const end=P[P.length-1];
-  while(k*1000<=end.d){
-    while(j<P.length-1&&P[j+1].d<k*1000)j++;
-    const a=P[j],b=P[j+1]||a,span=b.d-a.d,f=span>0?(k*1000-a.d)/span:0,e=a.e+f*(b.e-a.e);
-    out.push({km:k,sec:e-prevE,dist:1000});prevE=e;prevD=k*1000;k++}
-  const rem=end.d-prevD;if(rem>=200)out.push({km:k,sec:end.e-prevE,dist:rem,part:true});
-  return out}
-function analyse(r,sp){
-  const L=[],avg=r.secs/(r.dist/1000),full=sp.filter(s=>!s.part);
-  L.push([`Average ${fmtP(avg)}/km`,`${(r.dist/1000).toFixed(2)} km in ${fmtT(r.secs)}.`,'n']);
-  if(r.gap>8)L.push(['GPS gap',`About ${r.gap} s was recorded while the app was in the background. That stretch is a straight-line estimate, so distance near it may be slightly low.`,'w']);
-  if(full.length>=2){
-    const pc=full.map(s=>s.sec),mean=pc.reduce((a,b)=>a+b)/pc.length,sd=Math.sqrt(pc.reduce((a,b)=>a+(b-mean)**2,0)/pc.length),cv=sd/mean*100;
-    const fi=pc.indexOf(Math.min(...pc)),si=pc.indexOf(Math.max(...pc));
-    L.push([`Fastest: km ${full[fi].km}`,`${fmtP(pc[fi])}/km`,'g']);
-    L.push([`Slowest: km ${full[si].km}`,`${fmtP(pc[si])}/km`,'n']);
-    L.push([`${cv<3?'Very even pacing':cv<6?'Steady pacing':'Uneven pacing'} (${Math.max(0,Math.min(100,Math.round(100-cv*8)))}/100)`,`Consistency score out of 100. Your km splits varied by about ${Math.round(sd)} s.`,cv<6?'g':'w']);
-    const P=expand(r),half=r.dist/2;let h=P.findIndex(p=>p.d>=half);if(h<1)h=1;
-    const he=P[h].e,p1=he/(half/1000),p2=(r.secs-he)/(half/1000),diff=p2-p1;
-    L.push([Math.abs(diff)<3?'Even split':diff<0?'Negative split':'Positive split',
-      Math.abs(diff)<3?`Both halves were about ${fmtP(avg)}/km.`:`Second half ${fmtP(p2)}/km vs first half ${fmtP(p1)}/km (${Math.round(Math.abs(diff))} s/km ${diff<0?'faster':'slower'}).`,Math.abs(diff)<3?'n':diff<0?'g':'w']);
-    if(full.length>=4){const fade=pc[pc.length-1]-mean;
-      if(fade>10)L.push(['Faded late',`Your last full km was ${Math.round(fade)} s/km slower than your average.`,'w']);
-      else if(fade<-10)L.push(['Strong finish',`Your last full km was ${Math.round(-fade)} s/km faster than your average.`,'g'])}
-  }else L.push(['Short run','Run at least 2 km for split insights.','n']);
-  return L}
-function drawPace(P,avg){
-  const cv=$('#pchart'),dpr=window.devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;if(!W||P.length<4)return;
-  cv.width=W*dpr;cv.height=H*dpr;const g=cv.getContext('2d');g.scale(dpr,dpr);
-  const cs=getComputedStyle(document.documentElement),mute=cs.getPropertyValue('--mute').trim()||'#888',go=cs.getPropertyValue('--go').trim()||'#0a7',line=cs.getPropertyValue('--line').trim()||'#ddd';
-  const pts=[];for(let i=1;i<P.length;i++){const a=Math.max(0,i-6),dd=P[i].d-P[a].d;if(dd>15){const p=(P[i].e-P[a].e)/(dd/1000);if(p>150&&p<900)pts.push([P[i].d,p])}}
-  if(pts.length<3)return;
-  const ys=pts.map(p=>p[1]).sort((a,b)=>a-b),lo=ys[Math.floor(ys.length*.03)],hi=ys[Math.floor(ys.length*.97)],pad=(hi-lo)*.2||10,min=lo-pad,rng=hi-lo+2*pad;
-  const total=P[P.length-1].d,pl=44,pr=8,pt=8,pb=22,X=d=>pl+d/total*(W-pl-pr),Y=p=>pt+(Math.min(Math.max(p,min),min+rng)-min)/rng*(H-pt-pb);
-  g.font='12px sans-serif';g.fillStyle=mute;g.strokeStyle=line;g.lineWidth=1;g.textAlign='right';
-  [lo,(lo+hi)/2,hi].forEach(p=>{g.beginPath();g.moveTo(pl,Y(p));g.lineTo(W-pr,Y(p));g.stroke();g.fillText(fmtP(p),pl-6,Y(p)+4)});
-  g.textAlign='center';for(let k=1;k*1000<total;k++)g.fillText(k+'',X(k*1000),H-6);
-  g.beginPath();pts.forEach((p,i)=>i?g.lineTo(X(p[0]),Y(p[1])):g.moveTo(X(p[0]),Y(p[1])));
-  g.strokeStyle=go;g.lineWidth=3;g.lineJoin='round';g.stroke();
-  g.lineTo(X(pts[pts.length-1][0]),H-pb);g.lineTo(X(pts[0][0]),H-pb);g.closePath();g.globalAlpha=.15;g.fillStyle=go;g.fill();g.globalAlpha=1;
-  g.setLineDash([6,5]);g.strokeStyle=mute;g.lineWidth=1.5;g.beginPath();g.moveTo(pl,Y(avg));g.lineTo(W-pr,Y(avg));g.stroke();g.setLineDash([])}
+    /* ---------- analysis ---------- */
+    function expand(r) { return r.pts.map(p => ({ la: p[0], lo: p[1], e: p[2], d: p[3] })) }
+    function splits(P) {
+      const out = []; let k = 1, prevE = 0, prevD = 0, j = 0; const end = P[P.length - 1];
+      while (k * 1000 <= end.d) {
+        while (j < P.length - 1 && P[j + 1].d < k * 1000) j++;
+        const a = P[j], b = P[j + 1] || a, span = b.d - a.d, f = span > 0 ? (k * 1000 - a.d) / span : 0, e = a.e + f * (b.e - a.e);
+        out.push({ km: k, sec: e - prevE, dist: 1000 }); prevE = e; prevD = k * 1000; k++
+      }
+      const rem = end.d - prevD; if (rem >= 200) out.push({ km: k, sec: end.e - prevE, dist: rem, part: true });
+      return out
+    }
+    function analyse(r, sp) {
+      const L = [], avg = r.secs / (r.dist / 1000), full = sp.filter(s => !s.part);
+      L.push([`Average ${fmtP(avg)}/km`, `${(r.dist / 1000).toFixed(2)} km in ${fmtT(r.secs)}.`, 'n']);
+      if (r.gap > 8) L.push(['GPS gap', `About ${r.gap} s was recorded while the app was in the background. That stretch is a straight-line estimate, so distance near it may be slightly low.`, 'w']);
+      if (full.length >= 2) {
+        const pc = full.map(s => s.sec), mean = pc.reduce((a, b) => a + b) / pc.length, sd = Math.sqrt(pc.reduce((a, b) => a + (b - mean) ** 2, 0) / pc.length), cv = sd / mean * 100;
+        const fi = pc.indexOf(Math.min(...pc)), si = pc.indexOf(Math.max(...pc));
+        L.push([`Fastest: km ${full[fi].km}`, `${fmtP(pc[fi])}/km`, 'g']);
+        L.push([`Slowest: km ${full[si].km}`, `${fmtP(pc[si])}/km`, 'n']);
+        L.push([`${cv < 3 ? 'Very even pacing' : cv < 6 ? 'Steady pacing' : 'Uneven pacing'} (${Math.max(0, Math.min(100, Math.round(100 - cv * 8)))}/100)`, `Consistency score out of 100. Your km splits varied by about ${Math.round(sd)} s.`, cv < 6 ? 'g' : 'w']);
+        const P = expand(r), half = r.dist / 2; let h = P.findIndex(p => p.d >= half); if (h < 1) h = 1;
+        const he = P[h].e, p1 = he / (half / 1000), p2 = (r.secs - he) / (half / 1000), diff = p2 - p1;
+        L.push([Math.abs(diff) < 3 ? 'Even split' : diff < 0 ? 'Negative split' : 'Positive split',
+        Math.abs(diff) < 3 ? `Both halves were about ${fmtP(avg)}/km.` : `Second half ${fmtP(p2)}/km vs first half ${fmtP(p1)}/km (${Math.round(Math.abs(diff))} s/km ${diff < 0 ? 'faster' : 'slower'}).`, Math.abs(diff) < 3 ? 'n' : diff < 0 ? 'g' : 'w']);
+        if (full.length >= 4) {
+          const fade = pc[pc.length - 1] - mean;
+          if (fade > 10) L.push(['Faded late', `Your last full km was ${Math.round(fade)} s/km slower than your average.`, 'w']);
+          else if (fade < -10) L.push(['Strong finish', `Your last full km was ${Math.round(-fade)} s/km faster than your average.`, 'g'])
+        }
+      } else L.push(['Short run', 'Run at least 2 km for split insights.', 'n']);
+      return L
+    }
+    function drawPace(P, avg) {
+      const cv = $('#pchart'), dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight; if (!W || P.length < 4) return;
+      cv.width = W * dpr; cv.height = H * dpr; const g = cv.getContext('2d'); g.scale(dpr, dpr);
+      const cs = getComputedStyle(document.documentElement), mute = cs.getPropertyValue('--mute').trim() || '#888', go = cs.getPropertyValue('--go').trim() || '#0a7', line = cs.getPropertyValue('--line').trim() || '#ddd';
+      const pts = []; for (let i = 1; i < P.length; i++) { const a = Math.max(0, i - 6), dd = P[i].d - P[a].d; if (dd > 15) { const p = (P[i].e - P[a].e) / (dd / 1000); if (p > 150 && p < 900) pts.push([P[i].d, p]) } }
+      if (pts.length < 3) return;
+      const ys = pts.map(p => p[1]).sort((a, b) => a - b), lo = ys[Math.floor(ys.length * .03)], hi = ys[Math.floor(ys.length * .97)], pad = (hi - lo) * .2 || 10, min = lo - pad, rng = hi - lo + 2 * pad;
+      const total = P[P.length - 1].d, pl = 44, pr = 8, pt = 8, pb = 22, X = d => pl + d / total * (W - pl - pr), Y = p => pt + (Math.min(Math.max(p, min), min + rng) - min) / rng * (H - pt - pb);
+      g.font = '12px sans-serif'; g.fillStyle = mute; g.strokeStyle = line; g.lineWidth = 1; g.textAlign = 'right';
+      [lo, (lo + hi) / 2, hi].forEach(p => { g.beginPath(); g.moveTo(pl, Y(p)); g.lineTo(W - pr, Y(p)); g.stroke(); g.fillText(fmtP(p), pl - 6, Y(p) + 4) });
+      g.textAlign = 'center'; for (let k = 1; k * 1000 < total; k++)g.fillText(k + '', X(k * 1000), H - 6);
+      g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(X(p[0]), Y(p[1])) : g.moveTo(X(p[0]), Y(p[1])));
+      g.strokeStyle = go; g.lineWidth = 3; g.lineJoin = 'round'; g.stroke();
+      g.lineTo(X(pts[pts.length - 1][0]), H - pb); g.lineTo(X(pts[0][0]), H - pb); g.closePath(); g.globalAlpha = .15; g.fillStyle = go; g.fill(); g.globalAlpha = 1;
+      g.setLineDash([6, 5]); g.strokeStyle = mute; g.lineWidth = 1.5; g.beginPath(); g.moveTo(pl, Y(avg)); g.lineTo(W - pr, Y(avg)); g.stroke(); g.setLineDash([])
+    }
 
-/* ---------- map ---------- */
-function paceColors(P){
-  const pace=[];for(let i=1;i<P.length;i++){const a=Math.max(0,i-4),dd=P[i].d-P[a].d;pace[i]=dd>5?(P[i].e-P[a].e)/(dd/1000):null}
-  const v=pace.filter(x=>x).sort((a,b)=>a-b),lo=v[Math.floor(v.length*.1)]||300,hi=v[Math.floor(v.length*.9)]||360;
-  return pace.map(p=>{const t=p==null?.5:Math.min(1,Math.max(0,(p-lo)/Math.max(hi-lo,1)));return`hsl(${140-140*t} 72% 44%)`})}
-function drawRoute(g,P,bx,by,bw,bh,lw,outline,solid){
-  const lat0=P.reduce((a,p)=>a+p.la,0)/P.length,kx=Math.cos(lat0*Math.PI/180);
-  const xs=P.map(p=>p.lo*kx),ys=P.map(p=>-p.la);
-  const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
-  const sc=Math.min(bw/Math.max(x1-x0,1e-6),bh/Math.max(y1-y0,1e-6));
-  const ox=bx+(bw-(x1-x0)*sc)/2,oy=by+(bh-(y1-y0)*sc)/2,X=i=>ox+(xs[i]-x0)*sc,Y=i=>oy+(ys[i]-y0)*sc;
-  g.lineCap=g.lineJoin='round';
-  if(outline){g.lineWidth=lw+10;g.strokeStyle='rgba(0,0,0,.35)';g.beginPath();g.moveTo(X(0),Y(0));for(let i=1;i<P.length;i++)g.lineTo(X(i),Y(i));g.stroke()}
-  const col=solid?null:paceColors(P);g.lineWidth=lw;
-  for(let i=1;i<P.length;i++){g.strokeStyle=col?col[i]:solid;g.beginPath();g.moveTo(X(i-1),Y(i-1));g.lineTo(X(i),Y(i));g.stroke()}
-  const dot=(i,c)=>{g.fillStyle='#fff';g.beginPath();g.arc(X(i),Y(i),lw*1.5,0,7);g.fill();g.fillStyle=c;g.beginPath();g.arc(X(i),Y(i),lw*1.05,0,7);g.fill()};
-  dot(0,'#1D6FD6');dot(P.length-1,'#10202B')}
-function drawMap(P){ // plain canvas fallback when Leaflet can't load
-  const cv=$('#map'),dpr=window.devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;cv.width=W*dpr;cv.height=H*dpr;
-  const g=cv.getContext('2d');g.scale(dpr,dpr);drawRoute(g,P,28,28,W-56,H-56,5,false)}
-let lmap=null;
-function showMap(P){
-  const ov=$('#ov');
-  if(!window.L){$('#lmap').style.display='none';$('#map').style.display='block';ov.style.display='none';drawMap(P);return}
-  $('#map').style.display='none';$('#lmap').style.display='block';ov.style.display='flex';
-  if(lmap){lmap.remove();lmap=null}
-  lmap=L.map('lmap');
-  const tl=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(lmap);
-  const done=()=>{ov.style.display='none'};tl.on('load',done);setTimeout(done,6000);
-  const col=paceColors(P),ll=P.map(p=>[p.la,p.lo]);
-  for(let i=1;i<P.length;i++)L.polyline([ll[i-1],ll[i]],{color:col[i],weight:6,opacity:.95}).addTo(lmap);
-  const dot=(p,c)=>L.circleMarker(p,{radius:8,color:'#fff',weight:3,fillColor:c,fillOpacity:1}).addTo(lmap);
-  dot(ll[0],'#1D6FD6');dot(ll[ll.length-1],'#10202B');
-  lmap.fitBounds(L.latLngBounds(ll),{padding:[30,30]})}
+    /* ---------- map ---------- */
+    function paceColors(P) {
+      const pace = []; for (let i = 1; i < P.length; i++) { const a = Math.max(0, i - 4), dd = P[i].d - P[a].d; pace[i] = dd > 5 ? (P[i].e - P[a].e) / (dd / 1000) : null }
+      const v = pace.filter(x => x).sort((a, b) => a - b), lo = v[Math.floor(v.length * .1)] || 300, hi = v[Math.floor(v.length * .9)] || 360;
+      return pace.map(p => { const t = p == null ? .5 : Math.min(1, Math.max(0, (p - lo) / Math.max(hi - lo, 1))); return `hsl(${140 - 140 * t} 72% 44%)` })
+    }
+    function drawRoute(g, P, bx, by, bw, bh, lw, outline, solid) {
+      const lat0 = P.reduce((a, p) => a + p.la, 0) / P.length, kx = Math.cos(lat0 * Math.PI / 180);
+      const xs = P.map(p => p.lo * kx), ys = P.map(p => -p.la);
+      const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+      const sc = Math.min(bw / Math.max(x1 - x0, 1e-6), bh / Math.max(y1 - y0, 1e-6));
+      const ox = bx + (bw - (x1 - x0) * sc) / 2, oy = by + (bh - (y1 - y0) * sc) / 2, X = i => ox + (xs[i] - x0) * sc, Y = i => oy + (ys[i] - y0) * sc;
+      g.lineCap = g.lineJoin = 'round';
+      if (outline) { g.lineWidth = lw + 10; g.strokeStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.moveTo(X(0), Y(0)); for (let i = 1; i < P.length; i++)g.lineTo(X(i), Y(i)); g.stroke() }
+      const col = solid ? null : paceColors(P); g.lineWidth = lw;
+      for (let i = 1; i < P.length; i++) { g.strokeStyle = col ? col[i] : solid; g.beginPath(); g.moveTo(X(i - 1), Y(i - 1)); g.lineTo(X(i), Y(i)); g.stroke() }
+      const dot = (i, c) => { g.fillStyle = '#fff'; g.beginPath(); g.arc(X(i), Y(i), lw * 1.5, 0, 7); g.fill(); g.fillStyle = c; g.beginPath(); g.arc(X(i), Y(i), lw * 1.05, 0, 7); g.fill() };
+      dot(0, '#1D6FD6'); dot(P.length - 1, '#10202B')
+    }
+    function drawMap(P) { // plain canvas fallback when Leaflet can't load
+      const cv = $('#map'), dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight; cv.width = W * dpr; cv.height = H * dpr;
+      const g = cv.getContext('2d'); g.scale(dpr, dpr); drawRoute(g, P, 28, 28, W - 56, H - 56, 5, false)
+    }
+    let lmap = null;
+    function showMap(P) {
+      const ov = $('#ov');
+      if (!window.L) { $('#lmap').style.display = 'none'; $('#map').style.display = 'block'; ov.style.display = 'none'; drawMap(P); return }
+      $('#map').style.display = 'none'; $('#lmap').style.display = 'block'; ov.style.display = 'flex';
+      if (lmap) { lmap.remove(); lmap = null }
+      lmap = L.map('lmap');
+      const tl = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(lmap);
+      const done = () => { ov.style.display = 'none' }; tl.on('load', done); setTimeout(done, 6000);
+      const col = paceColors(P), ll = P.map(p => [p.la, p.lo]);
+      for (let i = 1; i < P.length; i++)L.polyline([ll[i - 1], ll[i]], { color: col[i], weight: 6, opacity: .95 }).addTo(lmap);
+      const dot = (p, c) => L.circleMarker(p, { radius: 8, color: '#fff', weight: 3, fillColor: c, fillOpacity: 1 }).addTo(lmap);
+      dot(ll[0], '#1D6FD6'); dot(ll[ll.length - 1], '#10202B');
+      lmap.fitBounds(L.latLngBounds(ll), { padding: [30, 30] })
+    }
 
-/* ---------- share card ---------- */
-const TH={dark:['#0F1A22','#16313A','#fff','#9FB2BE'],light:['#F4F6F8','#DDE6EA','#10202B','#5B6B77'],clear:[null,null,'#fff','rgba(255,255,255,.88)']};
-const SZ={story:[1080,1920,56],post:[1080,1350,66],square:[1080,1080,80]};
-const SH={fmt:'story',theme:'dark',layout:'route',rc:'pace',cap:'',show:{date:1,time:1,pace:1,speed:0,best:0}};
-const OPT=[['fmt','Size',[['story','Story 9:16'],['post','Post 4:5'],['square','Square']]],
- ['theme','Style',[['dark','Dark'],['light','Light'],['clear','Clear']]],
- ['layout','Layout',[['route','Route'],['splits','Route + splits'],['stats','Big number']]],
- ['rc','Route colour',[['pace','Pace'],['orange','Orange'],['mono','Mono']]]];
-const GR={};
-OPT.forEach(([g,lab,vals])=>{const d=document.createElement('div');d.className='opt';d.innerHTML=`<span class="lbl">${lab}</span><div class="seg"></div>`;const seg=d.lastChild;
-  vals.forEach(([v,t])=>{const bt=document.createElement('button');bt.className='ghost'+(SH[g]===v?' on':'');bt.textContent=t;
-    bt.onclick=()=>{SH[g]=v;[...seg.children].forEach(x=>x.classList.toggle('on',x===bt));drawShare()};seg.appendChild(bt)});
-  GR[g]=d;$('#opts').appendChild(d)});
-{const d=document.createElement('div');d.className='opt';d.innerHTML='<span class="lbl">Show</span><div class="seg"></div>';const seg=d.lastChild;
- [['date','Date'],['time','Time'],['pace','Pace'],['speed','Speed'],['best','Best km']].forEach(([k,t])=>{const bt=document.createElement('button');bt.className='ghost'+(SH.show[k]?' on':'');bt.textContent=t;
-  bt.onclick=()=>{SH.show[k]=SH.show[k]?0:1;bt.classList.toggle('on',!!SH.show[k]);drawShare()};seg.appendChild(bt)});
- GR.show=d;$('#opts').appendChild(d)}
-{const d=document.createElement('div');d.className='opt';d.innerHTML='<span class="lbl">Caption</span><input id="cap" maxlength="40" placeholder="e.g. Sunday long run">';
- d.lastChild.oninput=e=>{SH.cap=e.target.value.trim();drawShare()};GR.cap=d;$('#opts').appendChild(d)}
-const TABS=[['Format',['fmt','theme']],['Layout',['layout','rc']],['Details',['show','cap']]];
-function tab(i){[...$('#shTabs').children].forEach((x,j)=>x.classList.toggle('on',i===j));Object.values(GR).forEach(d=>d.style.display='none');TABS[i][1].forEach(k=>GR[k].style.display='block')}
-TABS.forEach(([t],i)=>{const bt=document.createElement('button');bt.textContent=t;bt.onclick=()=>tab(i);$('#shTabs').appendChild(bt)});tab(0);
-$('#openShare').onclick=()=>{$('#sheet').style.display='flex';drawShare()};
-$('#shDone').onclick=()=>{$('#sheet').style.display='none'};
-function fitPreview(){const cv=$('#share'),pv=$('#pv'),w=pv.clientWidth-32,h=pv.clientHeight-8;
-  if(w<=0||h<=0||!cv.width)return;const sc=Math.min(w/cv.width,h/cv.height);cv.style.width=cv.width*sc+'px';cv.style.height=cv.height*sc+'px'}
-new ResizeObserver(fitPreview).observe($('#pv'));
+    /* ---------- share card ---------- */
+    const TH = { dark: ['#0F1A22', '#16313A', '#fff', '#9FB2BE'], light: ['#F4F6F8', '#DDE6EA', '#10202B', '#5B6B77'], clear: [null, null, '#fff', 'rgba(255,255,255,.88)'] };
+    const SZ = { story: [1080, 1920, 56], post: [1080, 1350, 66], square: [1080, 1080, 80] };
+    const SH = { fmt: 'story', theme: 'dark', layout: 'route', rc: 'pace', cap: '', show: { date: 1, time: 1, pace: 1, speed: 0, best: 0 } };
+    const OPT = [['fmt', 'Size', [['story', 'Story 9:16'], ['post', 'Post 4:5'], ['square', 'Square']]],
+    ['theme', 'Style', [['dark', 'Dark'], ['light', 'Light'], ['clear', 'Clear']]],
+    ['layout', 'Layout', [['route', 'Route'], ['splits', 'Route + splits'], ['stats', 'Big number']]],
+    ['rc', 'Route colour', [['pace', 'Pace'], ['orange', 'Orange'], ['mono', 'Mono']]]];
+    const GR = {};
+    OPT.forEach(([g, lab, vals]) => {
+      const d = document.createElement('div'); d.className = 'opt'; d.innerHTML = `<span class="lbl">${lab}</span><div class="seg"></div>`; const seg = d.lastChild;
+      vals.forEach(([v, t]) => {
+        const bt = document.createElement('button'); bt.className = 'ghost' + (SH[g] === v ? ' on' : ''); bt.textContent = t;
+        bt.onclick = () => { SH[g] = v;[...seg.children].forEach(x => x.classList.toggle('on', x === bt)); drawShare() }; seg.appendChild(bt)
+      });
+      GR[g] = d; $('#opts').appendChild(d)
+    });
+    {
+      const d = document.createElement('div'); d.className = 'opt'; d.innerHTML = '<span class="lbl">Show</span><div class="seg"></div>'; const seg = d.lastChild;
+      [['date', 'Date'], ['time', 'Time'], ['pace', 'Pace'], ['speed', 'Speed'], ['best', 'Best km']].forEach(([k, t]) => {
+        const bt = document.createElement('button'); bt.className = 'ghost' + (SH.show[k] ? ' on' : ''); bt.textContent = t;
+        bt.onclick = () => { SH.show[k] = SH.show[k] ? 0 : 1; bt.classList.toggle('on', !!SH.show[k]); drawShare() }; seg.appendChild(bt)
+      });
+      GR.show = d; $('#opts').appendChild(d)
+    }
+    {
+      const d = document.createElement('div'); d.className = 'opt'; d.innerHTML = '<span class="lbl">Caption</span><input id="cap" maxlength="40" placeholder="e.g. Sunday long run">';
+      d.lastChild.oninput = e => { SH.cap = e.target.value.trim(); drawShare() }; GR.cap = d; $('#opts').appendChild(d)
+    }
+    const TABS = [['Format', ['fmt', 'theme']], ['Layout', ['layout', 'rc']], ['Details', ['show', 'cap']]];
+    function tab(i) { [...$('#shTabs').children].forEach((x, j) => x.classList.toggle('on', i === j)); Object.values(GR).forEach(d => d.style.display = 'none'); TABS[i][1].forEach(k => GR[k].style.display = 'block') }
+    TABS.forEach(([t], i) => { const bt = document.createElement('button'); bt.textContent = t; bt.onclick = () => tab(i); $('#shTabs').appendChild(bt) }); tab(0);
+    $('#openShare').onclick = () => { $('#sheet').style.display = 'flex'; drawShare() };
+    $('#shDone').onclick = () => { $('#sheet').style.display = 'none' };
+    function fitPreview() {
+      const cv = $('#share'), pv = $('#pv'), w = pv.clientWidth - 32, h = pv.clientHeight - 8;
+      if (w <= 0 || h <= 0 || !cv.width) return; const sc = Math.min(w / cv.width, h / cv.height); cv.style.width = cv.width * sc + 'px'; cv.style.height = cv.height * sc + 'px'
+    }
+    new ResizeObserver(fitPreview).observe($('#pv'));
 
-function drawShare(){
-  if(!cur||$('#sheet').style.display!=='flex')return;
-  const f=document.fonts&&document.fonts.load?document.fonts.load('700 100px "Barlow Condensed"'):Promise.resolve();
-  f.catch(()=>{}).then(renderShare)}
-function fitFont(g,t,fs,maxW,wt,F){g.font=`${wt} ${fs}px ${F}`;const w=g.measureText(t).width;if(w>maxW){fs=Math.floor(fs*maxW/w);g.font=`${wt} ${fs}px ${F}`}return fs}
-function drawSplits(g,sp,x,y,w,h,F,mute){
-  if(!sp.length){g.fillStyle=mute;g.font=`600 40px ${F}`;g.fillText('Run 1 km or more to see splits',x,y+60);return}
-  const rows=sp.slice(0,14),rh=Math.min(64,h/rows.length),ps=rows.map(s=>s.sec/(s.dist/1000)),pm=Math.min(...ps),px=Math.max(...ps);
-  rows.forEach((s,i)=>{const cy=y+i*rh,bh=rh*.62,ratio=px>pm?(px-ps[i])/(px-pm):1,bw=200+ratio*(w-70-200-170);
-    g.fillStyle=mute;g.font=`600 ${Math.min(36,rh*.62)}px ${F}`;g.textAlign='left';g.fillText(s.part?(s.dist/1000).toFixed(1):String(s.km),x,cy+rh*.72);
-    g.fillStyle=px>pm?(ps[i]===pm?'#1D6FD6':ps[i]===px?'#E5533D':'#2BB88A'):'#2BB88A';g.fillRect(x+70,cy+(rh-bh)/2,bw,bh);
-    g.fillStyle=mute;g.textAlign='right';g.fillText(fmtP(ps[i]),x+w,cy+rh*.72);g.textAlign='left'})}
-function renderShare(){
-  const r=cur,P=expand(r),cv=$('#share'),[W,H]=SZ[SH.fmt];cv.width=W;cv.height=H;
-  const g=cv.getContext('2d'),T=TH[SH.theme],F='"Barlow Condensed","Arial Narrow",sans-serif',M=80,ink=T[2],mute=T[3];
-  const sp=splits(P),full=sp.filter(s=>!s.part),km=(r.dist/1000).toFixed(2);
-  if(T[0]){const gr=g.createLinearGradient(0,0,0,H);gr.addColorStop(0,T[0]);gr.addColorStop(1,T[1]);g.fillStyle=gr;g.fillRect(0,0,W,H)}
-  if(SH.theme==='clear'){g.shadowColor='rgba(0,0,0,.55)';g.shadowBlur=14}
-  g.textBaseline='alphabetic';g.textAlign='left';
-  let y=H<1300?120:140;
-  if(SH.cap){g.fillStyle=ink;fitFont(g,SH.cap,76,W-2*M,700,F);g.fillText(SH.cap,M,y);y+=70}
-  if(SH.show.date){g.fillStyle=mute;g.font=`600 44px ${F}`;g.fillText(new Date(r.date).toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'}),M,y);y+=60}
-  const top=(SH.cap||SH.show.date)?y:90;
-  const it=[];
-  if(SH.show.time)it.push(['Time',fmtT(r.secs)]);
-  if(SH.show.pace)it.push(['Pace /km',fmtP(r.secs/(r.dist/1000))]);
-  if(SH.show.speed)it.push(['Speed km/h',(r.dist/1000/(r.secs/3600)).toFixed(1)]);
-  if(SH.show.best&&full.length)it.push(['Best km',fmtP(Math.min(...full.map(s=>s.sec)))]);
-  const head=SH.layout!=='stats',k=H<1300?.72:1,rowH=170*k,headH=head?270*k:0,rows=Math.ceil(it.length/2),bh=headH+rows*rowH,sTop=H-90-40-bh;
-  if(head){g.fillStyle=ink;g.font=`700 ${240*k}px ${F}`;g.fillText(km,M,sTop+230*k);const w=g.measureText(km).width;g.font=`600 ${80*k}px ${F}`;g.fillStyle=mute;g.fillText('km',M+w+20,sTop+230*k)}
-  it.forEach((t,i)=>{const x=M+(i%2)*480,ry=sTop+headH+Math.floor(i/2)*rowH;
-    g.fillStyle=mute;g.font=`500 ${38*k}px ${F}`;g.fillText(t[0],x,ry+40*k);
-    g.fillStyle=ink;g.font=`700 ${120*k}px ${F}`;g.fillText(t[1],x,ry+145*k)});
-  const gTop=top+10,gh=Math.max(sTop-30-gTop,100),solid=SH.rc==='pace'?null:SH.rc==='orange'?'#FF6A3D':ink,lw=H>1500?16:12,clear=SH.theme==='clear';
-  if(SH.layout==='route')drawRoute(g,P,M+20,gTop,W-2*M-40,gh,lw,clear,solid);
-  else if(SH.layout==='splits'){const rh=gh*.48;drawRoute(g,P,M+20,gTop,W-2*M-40,rh,lw,clear,solid);drawSplits(g,sp,M,gTop+rh+30,W-2*M,gh-rh-30,F,mute)}
-  else{let fs=440;g.font=`700 ${fs}px ${F}`;const w=g.measureText(km).width;if(w>W-2*M){fs*=(W-2*M)/w;g.font=`700 ${fs}px ${F}`}
-    const cy=gTop+gh/2+fs*.3;g.fillStyle=ink;g.fillText(km,M,cy);g.fillStyle=mute;g.font=`600 90px ${F}`;g.fillText('kilometres',M,cy+110)}
-  g.fillStyle=mute;g.font=`600 40px ${F}`;g.fillText('Run Log',M,H-60);fitPreview()}
-const dl=blob=>{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='run.png';a.click()};
-$('#saveBtn').onclick=()=>$('#share').toBlob(dl,'image/png');
-$('#shareBtn').onclick=()=>$('#share').toBlob(async blob=>{
-  const file=new File([blob],'run.png',{type:'image/png'});
-  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'My run'});return}}
-  catch(e){if(e.name==='AbortError')return}
-  dl(blob)},'image/png');
+    function drawShare() {
+      if (!cur || $('#sheet').style.display !== 'flex') return;
+      const f = document.fonts && document.fonts.load ? document.fonts.load('700 100px "Barlow Condensed"') : Promise.resolve();
+      f.catch(() => { }).then(renderShare)
+    }
+    function fitFont(g, t, fs, maxW, wt, F) { g.font = `${wt} ${fs}px ${F}`; const w = g.measureText(t).width; if (w > maxW) { fs = Math.floor(fs * maxW / w); g.font = `${wt} ${fs}px ${F}` } return fs }
+    function drawSplits(g, sp, x, y, w, h, F, mute) {
+      if (!sp.length) { g.fillStyle = mute; g.font = `600 40px ${F}`; g.fillText('Run 1 km or more to see splits', x, y + 60); return }
+      const rows = sp.slice(0, 14), rh = Math.min(64, h / rows.length), ps = rows.map(s => s.sec / (s.dist / 1000)), pm = Math.min(...ps), px = Math.max(...ps);
+      rows.forEach((s, i) => {
+        const cy = y + i * rh, bh = rh * .62, ratio = px > pm ? (px - ps[i]) / (px - pm) : 1, bw = 200 + ratio * (w - 70 - 200 - 170);
+        g.fillStyle = mute; g.font = `600 ${Math.min(36, rh * .62)}px ${F}`; g.textAlign = 'left'; g.fillText(s.part ? (s.dist / 1000).toFixed(1) : String(s.km), x, cy + rh * .72);
+        g.fillStyle = px > pm ? (ps[i] === pm ? '#1D6FD6' : ps[i] === px ? '#E5533D' : '#2BB88A') : '#2BB88A'; g.fillRect(x + 70, cy + (rh - bh) / 2, bw, bh);
+        g.fillStyle = mute; g.textAlign = 'right'; g.fillText(fmtP(ps[i]), x + w, cy + rh * .72); g.textAlign = 'left'
+      })
+    }
+    function renderShare() {
+      const r = cur, P = expand(r), cv = $('#share'), [W, H] = SZ[SH.fmt]; cv.width = W; cv.height = H;
+      const g = cv.getContext('2d'), T = TH[SH.theme], F = '"Barlow Condensed","Arial Narrow",sans-serif', M = 80, ink = T[2], mute = T[3];
+      const sp = splits(P), full = sp.filter(s => !s.part), km = (r.dist / 1000).toFixed(2);
+      if (T[0]) { const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, T[0]); gr.addColorStop(1, T[1]); g.fillStyle = gr; g.fillRect(0, 0, W, H) }
+      if (SH.theme === 'clear') { g.shadowColor = 'rgba(0,0,0,.55)'; g.shadowBlur = 14 }
+      g.textBaseline = 'alphabetic'; g.textAlign = 'left';
+      let y = H < 1300 ? 120 : 140;
+      if (SH.cap) { g.fillStyle = ink; fitFont(g, SH.cap, 76, W - 2 * M, 700, F); g.fillText(SH.cap, M, y); y += 70 }
+      if (SH.show.date) { g.fillStyle = mute; g.font = `600 44px ${F}`; g.fillText(new Date(r.date).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }), M, y); y += 60 }
+      const top = (SH.cap || SH.show.date) ? y : 90;
+      const it = [];
+      if (SH.show.time) it.push(['Time', fmtT(r.secs)]);
+      if (SH.show.pace) it.push(['Pace /km', fmtP(r.secs / (r.dist / 1000))]);
+      if (SH.show.speed) it.push(['Speed km/h', (r.dist / 1000 / (r.secs / 3600)).toFixed(1)]);
+      if (SH.show.best && full.length) it.push(['Best km', fmtP(Math.min(...full.map(s => s.sec)))]);
+      const head = SH.layout !== 'stats', k = H < 1300 ? .72 : 1, rowH = 170 * k, headH = head ? 270 * k : 0, rows = Math.ceil(it.length / 2), bh = headH + rows * rowH, sTop = H - 90 - 40 - bh;
+      if (head) { g.fillStyle = ink; g.font = `700 ${240 * k}px ${F}`; g.fillText(km, M, sTop + 230 * k); const w = g.measureText(km).width; g.font = `600 ${80 * k}px ${F}`; g.fillStyle = mute; g.fillText('km', M + w + 20, sTop + 230 * k) }
+      it.forEach((t, i) => {
+        const x = M + (i % 2) * 480, ry = sTop + headH + Math.floor(i / 2) * rowH;
+        g.fillStyle = mute; g.font = `500 ${38 * k}px ${F}`; g.fillText(t[0], x, ry + 40 * k);
+        g.fillStyle = ink; g.font = `700 ${120 * k}px ${F}`; g.fillText(t[1], x, ry + 145 * k)
+      });
+      const gTop = top + 10, gh = Math.max(sTop - 30 - gTop, 100), solid = SH.rc === 'pace' ? null : SH.rc === 'orange' ? '#FF6A3D' : ink, lw = H > 1500 ? 16 : 12, clear = SH.theme === 'clear';
+      if (SH.layout === 'route') drawRoute(g, P, M + 20, gTop, W - 2 * M - 40, gh, lw, clear, solid);
+      else if (SH.layout === 'splits') { const rh = gh * .48; drawRoute(g, P, M + 20, gTop, W - 2 * M - 40, rh, lw, clear, solid); drawSplits(g, sp, M, gTop + rh + 30, W - 2 * M, gh - rh - 30, F, mute) }
+      else {
+        let fs = 440; g.font = `700 ${fs}px ${F}`; const w = g.measureText(km).width; if (w > W - 2 * M) { fs *= (W - 2 * M) / w; g.font = `700 ${fs}px ${F}` }
+        const cy = gTop + gh / 2 + fs * .3; g.fillStyle = ink; g.fillText(km, M, cy); g.fillStyle = mute; g.font = `600 90px ${F}`; g.fillText('kilometres', M, cy + 110)
+      }
+      g.fillStyle = mute; g.font = `600 40px ${F}`; g.fillText('Run Log', M, H - 60); fitPreview()
+    }
+    const dl = blob => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'run.png'; a.click() };
+    $('#saveBtn').onclick = () => $('#share').toBlob(dl, 'image/png');
+    $('#shareBtn').onclick = () => $('#share').toBlob(async blob => {
+      const file = new File([blob], 'run.png', { type: 'image/png' });
+      try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: 'My run' }); return } }
+      catch (e) { if (e.name === 'AbortError') return }
+      dl(blob)
+    }, 'image/png');
 
-/* ---------- history + detail ---------- */
-function renderList(){
-  const a=load(),L=$('#list');L.innerHTML='';
-  if(!a.length){L.innerHTML='<p class="lbl">No runs yet. Record your first run and it will show up here.</p>';return}
-  const now=new Date(),dow=(now.getDay()+6)%7,ws=new Date(now.getFullYear(),now.getMonth(),now.getDate()-dow).getTime();
-  const wk=a.filter(r=>r.date>=ws),wd=wk.reduce((t,r)=>t+r.dist,0),wt=wk.reduce((t,r)=>t+r.secs,0);
-  const sm=document.createElement('div');sm.className='card wk';
-  sm.innerHTML=`<span class="lbl">This week</span><div class="grid3"><div><b>${(wd/1000).toFixed(1)}</b><span class="lbl">km</span></div><div><b>${wk.length}</b><span class="lbl">runs</span></div><div><b>${wd>50?fmtP(wt/(wd/1000)):'--'}</b><span class="lbl">avg pace /km</span></div></div>`;
-  L.appendChild(sm);histExtras(a,L);
-  const typ=typer(a),tag=r=>{const t=typ(r);return(t?' · '+t:'')+(r.imp?' · imported':'')};
-  let key='';
-  a.forEach(r=>{const d=new Date(r.date),k=d.getFullYear()+'-'+d.getMonth();
-    if(k!==key){key=k;const h=document.createElement('h2');h.textContent=d.toLocaleDateString(undefined,{month:'long',year:'numeric'});L.appendChild(h)}
-    const b=document.createElement('button');b.className='row';
-    b.innerHTML=`<canvas class="th" width="144" height="144"></canvas><span class="mid"><span class="d">${(r.dist/1000).toFixed(2)} km</span><br><span class="lbl">${d.toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'})}, ${d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}${tag(r)}</span></span><span class="rt"><span class="d">${fmtP(r.secs/(r.dist/1000))}</span>/km<br><span class="lbl">${fmtT(r.secs)}</span></span>`;
-    b.onclick=()=>openRun(r.id);L.appendChild(b);
-    try{const P=expand(r),step=Math.max(1,Math.ceil(P.length/150));drawRoute(b.firstChild.getContext('2d'),P.filter((_,i)=>i%step===0||i===P.length-1),12,12,120,120,5,false,null)}catch(e){}})}
+    /* ---------- history + detail ---------- */
+    function renderList() {
+      const a = load(), L = $('#list'); L.innerHTML = '';
+      if (!a.length) { L.innerHTML = '<p class="lbl">No runs yet. Record your first run and it will show up here.</p>'; return }
+      const now = new Date(), dow = (now.getDay() + 6) % 7, ws = new Date(now.getFullYear(), now.getMonth(), now.getDate() - dow).getTime();
+      const wk = a.filter(r => r.date >= ws), wd = wk.reduce((t, r) => t + r.dist, 0), wt = wk.reduce((t, r) => t + r.secs, 0);
+      const sm = document.createElement('div'); sm.className = 'card wk';
+      sm.innerHTML = `<span class="lbl">This week</span><div class="grid3"><div><b>${(wd / 1000).toFixed(1)}</b><span class="lbl">km</span></div><div><b>${wk.length}</b><span class="lbl">runs</span></div><div><b>${wd > 50 ? fmtP(wt / (wd / 1000)) : '--'}</b><span class="lbl">avg pace /km</span></div></div>`;
+      L.appendChild(sm); histExtras(a, L);
+      const typ = typer(a), tag = r => { const t = typ(r); return (t ? ' · ' + t : '') + (r.imp ? ' · imported' : '') };
+      let key = '';
+      a.forEach(r => {
+        const d = new Date(r.date), k = d.getFullYear() + '-' + d.getMonth();
+        if (k !== key) { key = k; const h = document.createElement('h2'); h.textContent = d.toLocaleDateString(undefined, { month: 'long', year: 'numeric' }); L.appendChild(h) }
+        const b = document.createElement('button'); b.className = 'row';
+        b.innerHTML = `<canvas class="th" width="144" height="144"></canvas><span class="mid"><span class="d">${(r.dist / 1000).toFixed(2)} km</span><br><span class="lbl">${d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}, ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}${tag(r)}</span></span><span class="rt"><span class="d">${fmtP(r.secs / (r.dist / 1000))}</span>/km<br><span class="lbl">${fmtT(r.secs)}</span></span>`;
+        b.onclick = () => openRun(r.id); L.appendChild(b);
+        try { const P = expand(r), step = Math.max(1, Math.ceil(P.length / 150)); drawRoute(b.firstChild.getContext('2d'), P.filter((_, i) => i % step === 0 || i === P.length - 1), 12, 12, 120, 120, 5, false, null) } catch (e) { }
+      })
+    }
 
-let cur=null;
-function openRun(id){
-  const r=load().find(x=>x.id===id);if(!r)return;cur=r;show('det');
-  const P=expand(r),sp=splits(P),avg=r.secs/(r.dist/1000),dt=new Date(r.date);
-  $('#dtitle').textContent=dt.toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long'})+', '+dt.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
-  $('#dkm').textContent=(r.dist/1000).toFixed(2);
-  $('#dstats').innerHTML=[['Time',fmtT(r.secs)],['Avg pace /km',fmtP(avg)],['Speed km/h',(r.dist/1000/(r.secs/3600)).toFixed(1)]].map(x=>`<div class="card"><span class="lbl">${x[0]}</span><b>${x[1]}</b></div>`).join('');
-  $('#chips').innerHTML=analyse(r,sp).concat(runExtras(r,P,avg)).map(([t,d,k])=>`<div class="chip ${k}"><b>${t}</b><span>${d}</span></div>`).join('');
-  const full=sp.filter(s=>!s.part).map(s=>s.sec),mn=Math.min(...full),mx=Math.max(...full);
-  const mp=Math.max(...sp.map(s=>s.sec/(s.dist/1000)));
-  $('#splits').innerHTML=sp.map(s=>{const p=s.sec/(s.dist/1000),w=Math.max(8,p/mp*100);
-    const c=!s.part&&full.length>1?(s.sec===mn?'f':s.sec===mx?'s':''):'';
-    return`<div class="split"><span>${s.part?(s.dist/1000).toFixed(2):s.km}</span><div class="bar ${c}" style="width:${w}%"></div><span>${fmtP(p)}</span></div>`}).join('')||'<p class="lbl">Run 1 km or more to see splits.</p>';
-  const all=load(),ef=getEff(r),pbA=pbs(all),z=zones(P,avg),zt=z[0]+z[1]+z[2];
-  $('#effs').innerHTML=ef.length?ef.map(e=>{const isPb=all.length>1&&pbA[e.D]&&pbA[e.D].id===r.id;
-    return`<div class="eff"><span>${EFFL[e.D]}${isPb?'<span class="pb">PB</span>':''}</span><span><b>${fmtT(e.t)}</b> <span class="lbl">${fmtP(e.t/(e.D/1000))}/km</span></span></div>`}).join(''):'<p class="lbl">Run 1 km or more to see best efforts.</p>';
-  $('#zones').innerHTML=zt>30?`<div class="zbar">${z.map((v,i)=>`<i style="width:${v/zt*100}%;background:${ZC[i]}"></i>`).join('')}</div>`+z.map((v,i)=>`<div class="zl"><span style="--c:${ZC[i]}">${ZN[i]}</span><span>${Math.round(v/zt*100)}% · ${fmtT(v)}</span></div>`).join('')+'<p class="small" style="margin-top:6px">Compared with this run\'s own average pace: faster or slower means more than 8% away from it.</p>':'<p class="lbl">Not enough moving data for zones.</p>';
-  const sel=$('#cmpSel');cmpLayer=null;$('#cmpOut').innerHTML='';
-  sel.innerHTML='<option value="">Choose a run…</option>'+all.filter(o=>o.id!==r.id).map(o=>`<option value="${o.id}">${new Date(o.date).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'2-digit'})} · ${(o.dist/1000).toFixed(2)} km · ${fmtP(o.secs/(o.dist/1000))}/km${o.imp?' (imported)':''}</option>`).join('');
-  sel.onchange=()=>compare(sel.value);
-  requestAnimationFrame(()=>{showMap(P);drawPace(P,avg)});drawShare()}
-window.addEventListener('resize',()=>{if($('#det').classList.contains('on')&&cur&&!window.L)drawMap(expand(cur))});
+    let cur = null;
+    function openRun(id) {
+      const r = load().find(x => x.id === id); if (!r) return; cur = r; show('det');
+      const P = expand(r), sp = splits(P), avg = r.secs / (r.dist / 1000), dt = new Date(r.date);
+      $('#dtitle').textContent = dt.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }) + ', ' + dt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      $('#dkm').textContent = (r.dist / 1000).toFixed(2);
+      $('#dstats').innerHTML = [['Time', fmtT(r.secs)], ['Avg pace /km', fmtP(avg)], ['Speed km/h', (r.dist / 1000 / (r.secs / 3600)).toFixed(1)]].map(x => `<div class="card"><span class="lbl">${x[0]}</span><b>${x[1]}</b></div>`).join('');
+      $('#chips').innerHTML = analyse(r, sp).concat(runExtras(r, P, avg)).map(([t, d, k]) => `<div class="chip ${k}"><b>${t}</b><span>${d}</span></div>`).join('');
+      const full = sp.filter(s => !s.part).map(s => s.sec), mn = Math.min(...full), mx = Math.max(...full);
+      const mp = Math.max(...sp.map(s => s.sec / (s.dist / 1000)));
+      $('#splits').innerHTML = sp.map(s => {
+        const p = s.sec / (s.dist / 1000), w = Math.max(8, p / mp * 100);
+        const c = !s.part && full.length > 1 ? (s.sec === mn ? 'f' : s.sec === mx ? 's' : '') : '';
+        return `<div class="split"><span>${s.part ? (s.dist / 1000).toFixed(2) : s.km}</span><div class="bar ${c}" style="width:${w}%"></div><span>${fmtP(p)}</span></div>`
+      }).join('') || '<p class="lbl">Run 1 km or more to see splits.</p>';
+      const all = load(), ef = getEff(r), pbA = pbs(all), z = zones(P, avg), zt = z[0] + z[1] + z[2];
+      renderIv(r, P);
+      $('#effs').innerHTML = ef.length ? ef.map(e => {
+        const isPb = all.length > 1 && pbA[e.D] && pbA[e.D].id === r.id;
+        return `<div class="eff"><span>${EFFL[e.D]}${isPb ? '<span class="pb">PB</span>' : ''}</span><span><b>${fmtT(e.t)}</b> <span class="lbl">${fmtP(e.t / (e.D / 1000))}/km</span></span></div>`
+      }).join('') : '<p class="lbl">Run 1 km or more to see best efforts.</p>';
+      $('#zones').innerHTML = zt > 30 ? `<div class="zbar">${z.map((v, i) => `<i style="width:${v / zt * 100}%;background:${ZC[i]}"></i>`).join('')}</div>` + z.map((v, i) => `<div class="zl"><span style="--c:${ZC[i]}">${ZN[i]}</span><span>${Math.round(v / zt * 100)}% · ${fmtT(v)}</span></div>`).join('') + '<p class="small" style="margin-top:6px">Compared with this run\'s own average pace: faster or slower means more than 8% away from it.</p>' : '<p class="lbl">Not enough moving data for zones.</p>';
+      const sel = $('#cmpSel'); cmpLayer = null; $('#cmpOut').innerHTML = '';
+      sel.innerHTML = '<option value="">Choose a run…</option>' + all.filter(o => o.id !== r.id).map(o => `<option value="${o.id}">${new Date(o.date).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: '2-digit' })} · ${(o.dist / 1000).toFixed(2)} km · ${fmtP(o.secs / (o.dist / 1000))}/km${o.imp ? ' (imported)' : ''}</option>`).join('');
+      sel.onchange = () => compare(sel.value);
+      requestAnimationFrame(() => { showMap(P); drawPace(P, avg) }); drawShare()
+    }
+    window.addEventListener('resize', () => { if ($('#det').classList.contains('on') && cur && !window.L) drawMap(expand(cur)) });
 
-$('#del').onclick=()=>{if(cur&&confirm('Delete this run? This cannot be undone.')){save(load().filter(x=>x.id!==cur.id));show('hist')}};
-$('#gpx').onclick=()=>{if(!cur)return;
-  const t0=cur.date;
-  const pts=cur.pts.map(p=>`<trkpt lat="${p[0]}" lon="${p[1]}"><time>${new Date(t0+p[2]*1000).toISOString()}</time></trkpt>`).join('');
-  const x=`<?xml version="1.0"?><gpx version="1.1" creator="Run Log" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>Run ${new Date(t0).toISOString().slice(0,10)}</name><trkseg>${pts}</trkseg></trk></gpx>`;
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([x],{type:'application/gpx+xml'}));a.download=`run-${new Date(t0).toISOString().slice(0,10)}.gpx`;a.click()};
+    $('#del').onclick = () => { if (cur && confirm('Delete this run? This cannot be undone.')) { save(load().filter(x => x.id !== cur.id)); show('hist') } };
+    $('#gpx').onclick = () => {
+      if (!cur) return;
+      const t0 = cur.date;
+      const pts = cur.pts.map(p => `<trkpt lat="${p[0]}" lon="${p[1]}"><time>${new Date(t0 + p[2] * 1000).toISOString()}</time></trkpt>`).join('');
+      const x = `<?xml version="1.0"?><gpx version="1.1" creator="Run Log" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>Run ${new Date(t0).toISOString().slice(0, 10)}</name><trkseg>${pts}</trkseg></trk></gpx>`;
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([x], { type: 'application/gpx+xml' })); a.download = `run-${new Date(t0).toISOString().slice(0, 10)}.gpx`; a.click()
+    };
 
-/* ---------- accidental-touch protection ---------- */
-function hold(btn,ms,fn){let t=null;
-  const stop=()=>{clearTimeout(t);btn.classList.remove('holding')};
-  btn.addEventListener('pointerdown',e=>{e.preventDefault();btn.classList.add('holding');t=setTimeout(()=>{btn.classList.remove('holding');fn()},ms)});
-  ['pointerup','pointerleave','pointercancel'].forEach(ev=>btn.addEventListener(ev,stop));
-  btn.addEventListener('contextmenu',e=>e.preventDefault())}
-let idleT=null;
-function lockScreen(){if(st==='running')$('#lock').style.display='flex'}
-function unlock(){$('#lock').style.display='none';armLock()}
-function armLock(){clearTimeout(idleT);if(st==='running'&&$('#lock').style.display!=='flex')idleT=setTimeout(lockScreen,10000)}
-document.addEventListener('pointerdown',armLock,true);
-const ub=document.createElement('button');ub.className='go';ub.textContent='Hold to unlock';ub.classList.add('hold');hold(ub,1500,unlock);$('#ub').appendChild(ub);
+    /* ---------- accidental-touch protection ---------- */
+    function hold(btn, ms, fn) {
+      let t = null;
+      const stop = () => { clearTimeout(t); btn.classList.remove('holding') };
+      btn.addEventListener('pointerdown', e => { e.preventDefault(); btn.classList.add('holding'); t = setTimeout(() => { btn.classList.remove('holding'); fn() }, ms) });
+      ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => btn.addEventListener(ev, stop));
+      btn.addEventListener('contextmenu', e => e.preventDefault())
+    }
+    let idleT = null;
+    function lockScreen() { if (st === 'running') $('#lock').style.display = 'flex' }
+    function unlock() { $('#lock').style.display = 'none'; armLock() }
+    function armLock() { clearTimeout(idleT); if (st === 'running' && $('#lock').style.display !== 'flex') idleT = setTimeout(lockScreen, 10000) }
+    document.addEventListener('pointerdown', armLock, true);
+    const ub = document.createElement('button'); ub.className = 'go'; ub.textContent = 'Hold to unlock'; ub.classList.add('hold'); hold(ub, 1500, unlock); $('#ub').appendChild(ub);
 
-/* ---------- autosave, recovery, refresh warning ---------- */
-const AK='runlog.active';let lastSave=0;
-function saveActive(){if(st==='idle'||!run)return;try{localStorage.setItem(AK,JSON.stringify({run,st,startT,paused,pauseAt,savedAt:Date.now()}));lastSave=Date.now()}catch(e){}}
-function clearActive(){try{localStorage.removeItem(AK)}catch(e){}}
-function getActive(){try{return JSON.parse(localStorage.getItem(AK))}catch(e){return null}}
-window.addEventListener('beforeunload',e=>{if(st!=='idle'){saveActive();e.preventDefault();e.returnValue=''}});
-window.addEventListener('pagehide',saveActive);
-function checkRecover(){const a=getActive(),el=$('#recover');
-  if(!a||!a.run||!a.run.pts||a.run.pts.length<2||st!=='idle'){el.style.display='none';return}
-  const m=Math.round((Date.now()-a.savedAt)/60000);
-  $('#rtxt').textContent=`Unfinished run found: ${(a.run.dist/1000).toFixed(2)} km, last saved ${m<1?'just now':m+' min ago'}.`;
-  el.style.display='block';buttons()}
-function recResume(){const a=getActive();if(!a)return;
-  run=a.run;auto=false;lastMove=Date.now();startT=a.startT;paused=a.paused;pauseAt=a.pauseAt;st=a.st;newSeg=false;
-  const gap=(Date.now()-a.savedAt)/1000;if(a.st==='running'&&gap>8)run.gaps=(run.gaps||0)+gap;
-  $('#recover').style.display='none';
-  watch=navigator.geolocation.watchPosition(onPos,onErr,{enableHighAccuracy:true,maximumAge:0,timeout:20000});
-  tick=setInterval(ui,500);getLock();buttons();armLock();ui();noteUntil=Date.now()+12000;
-  $('#status').textContent=a.st==='paused'?'Run restored (paused). Tap Resume when ready.':`Run restored. About ${Math.round(gap)} s were missed while the page was closed.`}
-function recSave(){const a=getActive();if(!a)return;const r=a.run,last=r.pts[r.pts.length-1];
-  clearActive();$('#recover').style.display='none';buttons();
-  if(r.dist<100){alert('That run was too short to save (under 100 m).');return}
-  const rec={id:Date.now(),date:a.startT,secs:last.e,dist:r.dist,stopped:Math.round(((a.paused||0)+(a.st==='paused'?a.savedAt-a.pauseAt:0))/1000),gap:Math.round(r.gaps||0),pts:r.pts.map(p=>[+p.la.toFixed(6),+p.lo.toFixed(6),Math.round(p.e*10)/10,Math.round(p.d)])};
-  const all=load();all.unshift(rec);save(all);openRun(rec.id);toast('Run saved')}
-function recDiscard(){if(confirm('Discard this unfinished run? This cannot be undone.')){clearActive();$('#recover').style.display='none';buttons()}}
-[['Resume run','go',recResume],['Save as finished','ghost',recSave],['Discard','ghost',recDiscard]].forEach(([t,c,f])=>{const bt=document.createElement('button');bt.textContent=t;bt.className=c;bt.onclick=f;$('#rbtn').appendChild(bt)});
+    /* ---------- autosave, recovery, refresh warning ---------- */
+    const AK = 'runlog.active'; let lastSave = 0;
+    function saveActive() { if (st === 'idle' || !run) return; try { localStorage.setItem(AK, JSON.stringify({ run, st, startT, paused, pauseAt, savedAt: Date.now() })); lastSave = Date.now() } catch (e) { } }
+    function clearActive() { try { localStorage.removeItem(AK) } catch (e) { } }
+    function getActive() { try { return JSON.parse(localStorage.getItem(AK)) } catch (e) { return null } }
+    window.addEventListener('beforeunload', e => { if (st !== 'idle') { saveActive(); e.preventDefault(); e.returnValue = '' } });
+    window.addEventListener('pagehide', saveActive);
+    function checkRecover() {
+      const a = getActive(), el = $('#recover');
+      if (!a || !a.run || !a.run.pts || a.run.pts.length < 2 || st !== 'idle') { el.style.display = 'none'; return }
+      const m = Math.round((Date.now() - a.savedAt) / 60000);
+      $('#rtxt').textContent = `Unfinished run found: ${(a.run.dist / 1000).toFixed(2)} km, last saved ${m < 1 ? 'just now' : m + ' min ago'}.`;
+      el.style.display = 'block'; buttons()
+    }
+    function recResume() {
+      const a = getActive(); if (!a) return;
+      run = a.run; ivIdx = -1; auto = false; lastMove = Date.now(); startT = a.startT; paused = a.paused; pauseAt = a.pauseAt; st = a.st; newSeg = false;
+      const gap = (Date.now() - a.savedAt) / 1000; if (a.st === 'running' && gap > 8) run.gaps = (run.gaps || 0) + gap;
+      $('#recover').style.display = 'none';
+      watch = navigator.geolocation.watchPosition(onPos, onErr, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
+      tick = setInterval(ui, 500); getLock(); buttons(); armLock(); ui(); noteUntil = Date.now() + 12000;
+      $('#status').textContent = a.st === 'paused' ? 'Run restored (paused). Tap Resume when ready.' : `Run restored. About ${Math.round(gap)} s were missed while the page was closed.`
+    }
+    function recSave() {
+      const a = getActive(); if (!a) return; const r = a.run, last = r.pts[r.pts.length - 1];
+      clearActive(); $('#recover').style.display = 'none'; buttons();
+      if (r.dist < 100) { alert('That run was too short to save (under 100 m).'); return }
+      const rec = { id: Date.now(), date: a.startT, secs: last.e, dist: r.dist, stopped: Math.round(((a.paused || 0) + (a.st === 'paused' ? a.savedAt - a.pauseAt : 0)) / 1000), gap: Math.round(r.gaps || 0), pts: r.pts.map(p => [+p.la.toFixed(6), +p.lo.toFixed(6), Math.round(p.e * 10) / 10, Math.round(p.d)]) };
+      const all = load(); commitRun(rec, r)
+    }
+    function recDiscard() { if (confirm('Discard this unfinished run? This cannot be undone.')) { clearActive(); $('#recover').style.display = 'none'; buttons() } }
+    [['Resume run', 'go', recResume], ['Save as finished', 'ghost', recSave], ['Discard', 'ghost', recDiscard]].forEach(([t, c, f]) => { const bt = document.createElement('button'); bt.textContent = t; bt.className = c; bt.onclick = f; $('#rbtn').appendChild(bt) });
 
-/* ---------- install as an app ---------- */
-let dip=null;
-const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone,NOI='runlog.noinstall';
-function installCard(text,withBtn){
-  let dismissed=false;try{dismissed=localStorage.getItem(NOI)}catch(e){}
-  if(standalone||dismissed||st!=='idle')return;
-  $('#itxt').textContent=text;const b=$('#ibtn');b.innerHTML='';
-  const add=(t,c,f)=>{const x=document.createElement('button');x.textContent=t;x.className=c;x.onclick=f;b.appendChild(x)};
-  if(withBtn)add('Install app','go',async()=>{dip.prompt();await dip.userChoice;dip=null;$('#install').style.display='none'});
-  add('Not now','ghost',()=>{try{localStorage.setItem(NOI,1)}catch(e){}$('#install').style.display='none'});
-  $('#install').style.display='block'}
-window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();dip=e;installCard('Install Run Log for a full-screen app with no browser bar, and to open it offline.',true)});
-window.addEventListener('appinstalled',()=>{$('#install').style.display='none'});
-if(/iphone|ipad|ipod/i.test(navigator.userAgent))installCard('To install: tap the Share button in Safari, then Add to Home Screen. It opens full screen with no browser bar.',false);
-if('serviceWorker'in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+    /* ---------- install as an app ---------- */
+    let dip = null;
+    const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone, NOI = 'runlog.noinstall';
+    function installCard(text, withBtn) {
+      let dismissed = false; try { dismissed = localStorage.getItem(NOI) } catch (e) { }
+      if (standalone || dismissed || st !== 'idle') return;
+      $('#itxt').textContent = text; const b = $('#ibtn'); b.innerHTML = '';
+      const add = (t, c, f) => { const x = document.createElement('button'); x.textContent = t; x.className = c; x.onclick = f; b.appendChild(x) };
+      if (withBtn) add('Install app', 'go', async () => { dip.prompt(); await dip.userChoice; dip = null; $('#install').style.display = 'none' });
+      add('Not now', 'ghost', () => { try { localStorage.setItem(NOI, 1) } catch (e) { } $('#install').style.display = 'none' });
+      $('#install').style.display = 'block'
+    }
+    window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); dip = e; installCard('Install Run Log for a full-screen app with no browser bar, and to open it offline.', true) });
+    window.addEventListener('appinstalled', () => { $('#install').style.display = 'none' });
+    if (/iphone|ipad|ipod/i.test(navigator.userAgent)) installCard('To install: tap the Share button in Safari, then Add to Home Screen. It opens full screen with no browser bar.', false);
+    if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => { });
 
-/* ---------- more analysis ---------- */
-const EFF=[[1000,'1 km'],[3000,'3 km'],[5000,'5 km'],[10000,'10 km']],EFFL=Object.fromEntries(EFF);
-const ZN=['Faster than average','Around average','Slower than average'],ZC=['#2BB88A','#C98A00','#E5533D'];
-let cmpLayer=null;const effCache={};
-function eAt(P,x){let lo=0,hi=P.length-1;if(x<=P[0].d)return P[0].e;if(x>=P[hi].d)return P[hi].e;
-  while(hi-lo>1){const m=(lo+hi)>>1;P[m].d<=x?lo=m:hi=m}
-  const a=P[lo],b=P[hi],sp=b.d-a.d;return sp>0?a.e+(x-a.d)/sp*(b.e-a.e):a.e}
-function bestEffort(P,D){if(P[P.length-1].d<D)return null;let best=Infinity;
-  for(let i=0;i<P.length;i++){if(P[i].d<D)continue;const t=P[i].e-eAt(P,P[i].d-D);if(t>0&&t<best)best=t}
-  return isFinite(best)?best:null}
-function getEff(r){if(!effCache[r.id]){const P=expand(r);effCache[r.id]=EFF.map(([D])=>({D,t:bestEffort(P,D)})).filter(e=>e.t)}return effCache[r.id]}
-function pbs(a){const o={};EFF.forEach(([D])=>{let b=null;a.forEach(r=>{const e=getEff(r).find(x=>x.D===D);if(e&&(!b||e.t<b.t))b={t:e.t,id:r.id,date:r.date}});o[D]=b});
-  o.long=a.reduce((b,r)=>!b||r.dist>b.dist?r:b,null);return o}
-function zones(P,avg){const z=[0,0,0];
-  for(let i=1;i<P.length;i++){const a=Math.max(0,i-4),dd=P[i].d-P[a].d,dt=P[i].e-P[i-1].e;if(dt<=0||dt>30||dd<=5)continue;
-    const p=(P[i].e-P[a].e)/(dd/1000);z[p<avg*.92?0:p>avg*1.08?2:1]+=dt}
-  return z}
-function typer(a){if(a.length<4)return()=>null;const med=x=>{const s=x.slice().sort((p,q)=>p-q);return s[s.length>>1]};
-  const md=med(a.map(r=>r.dist)),mp=med(a.map(r=>r.secs/(r.dist/1000)));
-  return r=>{const p=r.secs/(r.dist/1000);return r.dist>=md*1.3?'Long run':p<=mp*.95?'Fast run':r.dist<=md*.6?'Short run':p>=mp*1.03?'Easy run':'Steady run'}}
-function samp(P,n){const out=[],tot=P[P.length-1].d;
-  for(let k=0;k<n;k++){const x=tot*k/(n-1);let lo=0,hi=P.length-1;while(hi-lo>1){const m=(lo+hi)>>1;P[m].d<=x?lo=m:hi=m}out.push(P[lo])}return out}
-function sameRoute(A,B){
-  const da=A[A.length-1].d,db=B[B.length-1].d;
-  if(da<500||db<500||Math.abs(da-db)/Math.max(da,db)>.15||hav(A[0],B[0])>250)return false;
-  const sa=samp(A,40),sb=samp(B,40),fa=samp(A,300),fb=samp(B,300),near=(X,Y)=>X.reduce((t,p)=>t+Math.min(...Y.map(q=>hav(p,q))),0)/X.length;
-  return near(sa,fb)<50&&near(sb,fa)<50}
-function runExtras(r,P,avg){
-  const all=load(),X=[],fd=x=>new Date(x).toLocaleDateString(undefined,{day:'numeric',month:'short'});
-  if(r.stopped>=5)X.push([`Moving ${fmtT(r.secs)} · Stopped ${fmtT(r.stopped)}`,`Total elapsed ${fmtT(r.secs+r.stopped)}. Stopped time (auto-pause and manual pauses) is not counted in your pace.`,'n']);
-  const ty=typer(all)(r);if(ty)X.push([`Looks like a ${ty.toLowerCase()}`,'A guess based on how this run compares with the rest of your history.','n']);
-  const others=all.filter(o=>o.id!==r.id&&sameRoute(P,expand(o)));
-  if(others.length){
-    const prev=others.filter(o=>o.date<r.date).sort((a,b)=>b.date-a.date)[0],pace=o=>o.secs/(o.dist/1000),best=others.concat([r]).reduce((b,o)=>pace(o)<pace(b)?o:b);
-    let det='',good=false;
-    if(prev){const dp=avg-pace(prev);good=dp<0;det=`${Math.round(Math.abs(dp))} s/km ${dp<0?'faster':'slower'} than your previous run here (${fmtP(pace(prev))}/km on ${fd(prev.date)}). `}
-    det+=best.id===r.id?'This is your fastest run on this route.':`Your fastest here was ${fmtP(pace(best))}/km on ${fd(best.date)}.`;
-    X.push([`Same route: run number ${others.length+1}`,det,good?'g':'n'])}
-  return X}
-function compare(oid){
-  const out=$('#cmpOut'),o=load().find(x=>String(x.id)===String(oid));
-  if(cmpLayer&&lmap){lmap.removeLayer(cmpLayer);cmpLayer=null}
-  if(!o||!cur){out.innerHTML='';return}
-  const A=expand(cur),B=expand(o),lim=Math.min(A[A.length-1].d,B[B.length-1].d),ta=eAt(A,lim),tb=eAt(B,lim),diff=ta-tb;
-  let h=`<p style="margin-top:10px">Over the first ${(lim/1000).toFixed(2)} km, the distance both runs share, this run was <b>${fmtT(Math.abs(diff))} ${diff<=0?'faster':'slower'}</b> (${fmtT(ta)} vs ${fmtT(tb)}).</p><canvas id="cmpChart"></canvas><p class="small" style="margin-top:4px">Bars above the line: you were ahead of the other run at that point. Below: behind. The grey dashed line on the map is the other run.</p>`;
-  h+='<table class="cmpt"><tr><th>km</th><th>This run</th><th>Other</th><th>Diff</th></tr>';
-  for(let k=1;k<=Math.floor(lim/1000);k++){const a=eAt(A,k*1000)-eAt(A,(k-1)*1000),b=eAt(B,k*1000)-eAt(B,(k-1)*1000),d=a-b;
-    h+=`<tr><td>${k}</td><td>${fmtP(a)}</td><td>${fmtP(b)}</td><td style="color:${d<=0?'var(--go)':'var(--stop)'}">${d<=0?'−':'+'}${Math.round(Math.abs(d))} s</td></tr>`}
-  out.innerHTML=h+'</table>';drawCmp(A,B,lim);
-  if(window.L&&lmap)cmpLayer=L.polyline(B.map(p=>[p.la,p.lo]),{color:'#7A8791',weight:4,dashArray:'6 8',opacity:.9}).addTo(lmap)}
-function cv2(cv){const dpr=window.devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;if(!W)return null;cv.width=W*dpr;cv.height=H*dpr;const g=cv.getContext('2d');g.scale(dpr,dpr);
-  const cs=getComputedStyle(document.documentElement),c=k=>cs.getPropertyValue(k).trim();return{g,W,H,mute:c('--mute')||'#888',go:c('--go')||'#0a7',ink:c('--ink')||'#000',line:c('--line')||'#ddd'}}
-function drawCmp(A,B,lim){const c=cv2($('#cmpChart'));if(!c)return;const{g,W,H}=c;
-  const step=Math.max(10,lim/150),ds=[];for(let x=step;x<=lim;x+=step)ds.push([x,eAt(A,x)-eAt(B,x)]);
-  const mx=Math.max(5,...ds.map(d=>Math.abs(d[1]))),pl=44,pb=20,mid=(H-pb)/2,bw=(W-pl-6)/ds.length;
-  g.font='12px sans-serif';g.fillStyle=c.mute;g.textAlign='right';g.fillText('+'+Math.round(mx)+' s',pl-6,12);g.fillText('−'+Math.round(mx)+' s',pl-6,H-pb);
-  ds.forEach((d,i)=>{const v=-d[1],h=Math.abs(v)/mx*(mid-6);g.fillStyle=v>=0?'#2BB88A':'#E5533D';g.fillRect(pl+i*bw,v>0?mid-h:mid,Math.max(bw-.5,1),h)});
-  g.strokeStyle=c.line;g.beginPath();g.moveTo(pl,mid);g.lineTo(W-6,mid);g.stroke();
-  g.fillStyle=c.mute;g.textAlign='center';for(let k=1;k*1000<=lim;k++)g.fillText(k+'',pl+(k*1000/lim)*(W-pl-6),H-5)}
-function drawBars(cv,labels,vals,fmtv){const c=cv2(cv);if(!c)return;const{g,W,H}=c,mx=Math.max(...vals,1),n=vals.length,bw=W/n,top=18,bot=20;g.textAlign='center';g.font='12px sans-serif';
-  vals.forEach((v,i)=>{const h=(H-top-bot)*v/mx,x=i*bw+bw*.18,w=bw*.64;g.globalAlpha=i===n-1?1:.55;g.fillStyle=c.go;g.fillRect(x,H-bot-h,w,v>0?Math.max(h,2):0);g.globalAlpha=1;
-    g.fillStyle=v>0?c.ink:c.mute;g.fillText(v>0?fmtv(v):'',x+w/2,H-bot-h-4);g.fillStyle=c.mute;g.fillText(labels[i],x+w/2,H-5)})}
-function drawTrend(cv,labels,vals){const c=cv2(cv);if(!c)return;const{g,W,H}=c,ok=vals.filter(v=>v!=null),n=vals.length,bw=W/n;g.textAlign='center';g.font='12px sans-serif';
-  labels.forEach((l,i)=>{g.fillStyle=c.mute;g.fillText(l,bw*i+bw/2,H-5)});
-  if(!ok.length){g.fillText('No runs in the last 8 weeks',W/2,H/2);return}
-  const lo=Math.min(...ok),hi=Math.max(...ok),pad=(hi-lo)*.25||10,top=22,bot=22,Y=v=>top+(v-(lo-pad))/(hi-lo+2*pad)*(H-top-bot);
-  g.strokeStyle=c.go;g.lineWidth=3;g.lineJoin='round';g.beginPath();let on=false;
-  vals.forEach((v,i)=>{if(v==null)return;const x=bw*i+bw/2;on?g.lineTo(x,Y(v)):g.moveTo(x,Y(v));on=true});g.stroke();
-  vals.forEach((v,i)=>{if(v==null)return;const x=bw*i+bw/2;g.fillStyle=c.go;g.beginPath();g.arc(x,Y(v),4,0,7);g.fill();g.fillStyle=c.ink;g.fillText(fmtP(v),x,Y(v)-9)})}
-function weekStats(a){const n=new Date(),dow=(n.getDay()+6)%7,out=[];
-  for(let k=7;k>=0;k--){const s=new Date(n.getFullYear(),n.getMonth(),n.getDate()-dow-7*k),e=new Date(n.getFullYear(),n.getMonth(),n.getDate()-dow-7*k+7),
-    rs=a.filter(r=>r.date>=s.getTime()&&r.date<e.getTime());
-    out.push({lab:s.toLocaleDateString(undefined,{day:'numeric',month:'short'}),dist:rs.reduce((t,r)=>t+r.dist,0),secs:rs.reduce((t,r)=>t+r.secs,0),n:rs.length})}
-  return out}
-function histExtras(a,host){
-  const w=weekStats(a),pb=pbs(a),d=document.createElement('div'),t=w[7].dist,lw=w[6].dist;let h='';
-  const fd=x=>new Date(x).toLocaleDateString(undefined,{day:'numeric',month:'short'}),row=(l,v,sub)=>`<div class="eff"><span>${l}</span><span><b>${v}</b> <span class="lbl">${sub||''}</span></span></div>`;
-  if(lw>=3000&&t>lw*1.1)h+=`<div class="chip w" style="margin-top:12px"><b>Weekly distance up ${Math.round((t/lw-1)*100)}%</b><span>This week is already ${((t-lw)/1000).toFixed(1)} km above last week. A common rule of thumb is to keep weekly increases under about 10%.</span></div>`;
-  let rc=EFF.map(([D,l])=>pb[D]?row(l,fmtT(pb[D].t),fd(pb[D].date)):row(l,'--','')).join('')+(pb.long?row('Longest run',(pb.long.dist/1000).toFixed(2)+' km',fd(pb.long.date)):'');
-  const base=[10000,5000,3000].find(D=>pb[D]);
-  if(base){const T1=pb[base].t;rc+='<div class="lbl" style="margin-top:12px">Race predictions</div>'+[[5000,'5 km'],[10000,'10 km'],[21097.5,'Half marathon']].map(([D,l])=>row(l,fmtT(D===base?T1:T1*Math.pow(D/base,1.06)),'')).join('')+`<p class="small">Estimated from your best ${base/1000} km using the Riegel formula. Real race times depend on training for the distance.</p>`}
-  h+=`<details open><summary>Records &amp; predictions</summary><div class="card">${rc}</div></details>`;
-  h+='<details open><summary>Last 8 weeks</summary><div class="lbl">Distance (km)</div><canvas id="wkbars"></canvas><div class="lbl" style="margin-top:8px">Average pace (/km)</div><canvas id="wkpace"></canvas></details>';
-  d.innerHTML=h;host.appendChild(d);
-  drawBars($('#wkbars'),w.map(x=>x.lab),w.map(x=>x.dist/1000),v=>v.toFixed(1));
-  drawTrend($('#wkpace'),w.map(x=>x.lab),w.map(x=>x.n&&x.dist>50?x.secs/(x.dist/1000):null))}
-function parseGpx(txt){
-  const doc=new DOMParser().parseFromString(txt,'application/xml'),tp=[...doc.getElementsByTagName('trkpt')];
-  if(tp.length<5)throw new Error('No track points found.');
-  const pts=[];let d=0,e=0,prev=null,t0=null;
-  for(const n of tp){const la=+n.getAttribute('lat'),lo=+n.getAttribute('lon'),te=n.getElementsByTagName('time')[0];
-    if(!te)throw new Error('This GPX has no timestamps.');const t=Date.parse(te.textContent);if(!isFinite(t)||!isFinite(la)||!isFinite(lo))continue;
-    if(t0==null)t0=t;
-    if(prev){const dt=(t-prev.t)/1000;if(dt<=0)continue;e+=Math.min(dt,15);d+=hav(prev,{la,lo})}
-    prev={la,lo,t};pts.push([+la.toFixed(6),+lo.toFixed(6),Math.round(e*10)/10,Math.round(d)])}
-  return{id:Date.now(),date:t0,secs:e,dist:d,gap:0,stopped:0,imp:1,pts}}
-$('#impGpx').onclick=()=>$('#gpxFile').click();
-$('#gpxFile').onchange=async ev=>{const f=ev.target.files[0];ev.target.value='';if(!f)return;
-  try{const rec=parseGpx(await f.text());if(rec.dist<100)throw new Error('That track is too short (under 100 m).');
-    const all=load();all.push(rec);all.sort((a,b)=>b.date-a.date);save(all);renderList();toast('GPX imported')}
-  catch(err){alert('Could not import: '+err.message)}};
+    /* ---------- more analysis ---------- */
+    const EFF = [[1000, '1 km'], [3000, '3 km'], [5000, '5 km'], [10000, '10 km']], EFFL = Object.fromEntries(EFF);
+    const ZN = ['Faster than average', 'Around average', 'Slower than average'], ZC = ['#2BB88A', '#C98A00', '#E5533D'];
+    let cmpLayer = null; const effCache = {};
+    function eAt(P, x) {
+      let lo = 0, hi = P.length - 1; if (x <= P[0].d) return P[0].e; if (x >= P[hi].d) return P[hi].e;
+      while (hi - lo > 1) { const m = (lo + hi) >> 1; P[m].d <= x ? lo = m : hi = m }
+      const a = P[lo], b = P[hi], sp = b.d - a.d; return sp > 0 ? a.e + (x - a.d) / sp * (b.e - a.e) : a.e
+    }
+    function bestEffort(P, D) {
+      if (P[P.length - 1].d < D) return null; let best = Infinity;
+      for (let i = 0; i < P.length; i++) { if (P[i].d < D) continue; const t = P[i].e - eAt(P, P[i].d - D); if (t > 0 && t < best) best = t }
+      return isFinite(best) ? best : null
+    }
+    function getEff(r) { if (!effCache[r.id]) { const P = expand(r); effCache[r.id] = EFF.map(([D]) => ({ D, t: bestEffort(P, D) })).filter(e => e.t) } return effCache[r.id] }
+    function pbs(a) {
+      const o = {}; EFF.forEach(([D]) => { let b = null; a.forEach(r => { const e = getEff(r).find(x => x.D === D); if (e && (!b || e.t < b.t)) b = { t: e.t, id: r.id, date: r.date } }); o[D] = b });
+      o.long = a.reduce((b, r) => !b || r.dist > b.dist ? r : b, null); return o
+    }
+    function zones(P, avg) {
+      const z = [0, 0, 0];
+      for (let i = 1; i < P.length; i++) {
+        const a = Math.max(0, i - 4), dd = P[i].d - P[a].d, dt = P[i].e - P[i - 1].e; if (dt <= 0 || dt > 30 || dd <= 5) continue;
+        const p = (P[i].e - P[a].e) / (dd / 1000); z[p < avg * .92 ? 0 : p > avg * 1.08 ? 2 : 1] += dt
+      }
+      return z
+    }
+    function typer(a) {
+      if (a.length < 4) return () => null; const med = x => { const s = x.slice().sort((p, q) => p - q); return s[s.length >> 1] };
+      const md = med(a.map(r => r.dist)), mp = med(a.map(r => r.secs / (r.dist / 1000)));
+      return r => { const p = r.secs / (r.dist / 1000); return r.dist >= md * 1.3 ? 'Long run' : p <= mp * .95 ? 'Fast run' : r.dist <= md * .6 ? 'Short run' : p >= mp * 1.03 ? 'Easy run' : 'Steady run' }
+    }
+    function samp(P, n) {
+      const out = [], tot = P[P.length - 1].d;
+      for (let k = 0; k < n; k++) { const x = tot * k / (n - 1); let lo = 0, hi = P.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; P[m].d <= x ? lo = m : hi = m } out.push(P[lo]) } return out
+    }
+    function sameRoute(A, B) {
+      const da = A[A.length - 1].d, db = B[B.length - 1].d;
+      if (da < 500 || db < 500 || Math.abs(da - db) / Math.max(da, db) > .15 || hav(A[0], B[0]) > 250) return false;
+      const sa = samp(A, 40), sb = samp(B, 40), fa = samp(A, 300), fb = samp(B, 300), near = (X, Y) => X.reduce((t, p) => t + Math.min(...Y.map(q => hav(p, q))), 0) / X.length;
+      return near(sa, fb) < 50 && near(sb, fa) < 50
+    }
+    function runExtras(r, P, avg) {
+      const all = load(), X = [], fd = x => new Date(x).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+      if (r.stopped >= 5) X.push([`Moving ${fmtT(r.secs)} · Stopped ${fmtT(r.stopped)}`, `Total elapsed ${fmtT(r.secs + r.stopped)}. Stopped time (auto-pause and manual pauses) is not counted in your pace.`, 'n']);
+      const ty = typer(all)(r); if (ty) X.push([`Looks like a ${ty.toLowerCase()}`, 'A guess based on how this run compares with the rest of your history.', 'n']);
+      const others = all.filter(o => o.id !== r.id && sameRoute(P, expand(o)));
+      if (others.length) {
+        const prev = others.filter(o => o.date < r.date).sort((a, b) => b.date - a.date)[0], pace = o => o.secs / (o.dist / 1000), best = others.concat([r]).reduce((b, o) => pace(o) < pace(b) ? o : b);
+        let det = '', good = false;
+        if (prev) { const dp = avg - pace(prev); good = dp < 0; det = `${Math.round(Math.abs(dp))} s/km ${dp < 0 ? 'faster' : 'slower'} than your previous run here (${fmtP(pace(prev))}/km on ${fd(prev.date)}). ` }
+        det += best.id === r.id ? 'This is your fastest run on this route.' : `Your fastest here was ${fmtP(pace(best))}/km on ${fd(best.date)}.`;
+        X.push([`Same route: run number ${others.length + 1}`, det, good ? 'g' : 'n'])
+      }
+      if (r.iv) {
+        const S = ivStats(r, P).filter(p => p.k === 'w' && p.full && p.pace);
+        if (S.length >= 2) {
+          const ps = S.map(p => p.pace), f = ps[0], l = ps[ps.length - 1], fi = ps.indexOf(Math.min(...ps));
+          X.push([`Intervals: ${S.length} of ${r.iv.R} ${(r.iv.lw || 'work').toLowerCase()} blocks`, `Average ${fmtP(ps.reduce((a, b) => a + b) / ps.length)}/km, fastest in round ${S[fi].r}. The last block was ${Math.round(Math.abs(l - f))} s/km ${l < f ? 'faster' : 'slower'} than the first.`, l <= f + 3 ? 'g' : 'w'])
+        }
+      }
+      return X
+    }
+    function compare(oid) {
+      const out = $('#cmpOut'), o = load().find(x => String(x.id) === String(oid));
+      if (cmpLayer && lmap) { lmap.removeLayer(cmpLayer); cmpLayer = null }
+      if (!o || !cur) { out.innerHTML = ''; return }
+      const A = expand(cur), B = expand(o), lim = Math.min(A[A.length - 1].d, B[B.length - 1].d), ta = eAt(A, lim), tb = eAt(B, lim), diff = ta - tb;
+      let h = `<p style="margin-top:10px">Over the first ${(lim / 1000).toFixed(2)} km, the distance both runs share, this run was <b>${fmtT(Math.abs(diff))} ${diff <= 0 ? 'faster' : 'slower'}</b> (${fmtT(ta)} vs ${fmtT(tb)}).</p><canvas id="cmpChart"></canvas><p class="small" style="margin-top:4px">Bars above the line: you were ahead of the other run at that point. Below: behind. The grey dashed line on the map is the other run.</p>`;
+      h += '<table class="cmpt"><tr><th>km</th><th>This run</th><th>Other</th><th>Diff</th></tr>';
+      for (let k = 1; k <= Math.floor(lim / 1000); k++) {
+        const a = eAt(A, k * 1000) - eAt(A, (k - 1) * 1000), b = eAt(B, k * 1000) - eAt(B, (k - 1) * 1000), d = a - b;
+        h += `<tr><td>${k}</td><td>${fmtP(a)}</td><td>${fmtP(b)}</td><td style="color:${d <= 0 ? 'var(--go)' : 'var(--stop)'}">${d <= 0 ? '−' : '+'}${Math.round(Math.abs(d))} s</td></tr>`
+      }
+      out.innerHTML = h + '</table>'; drawCmp(A, B, lim);
+      if (window.L && lmap) cmpLayer = L.polyline(B.map(p => [p.la, p.lo]), { color: '#7A8791', weight: 4, dashArray: '6 8', opacity: .9 }).addTo(lmap)
+    }
+    function cv2(cv) {
+      const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight; if (!W) return null; cv.width = W * dpr; cv.height = H * dpr; const g = cv.getContext('2d'); g.scale(dpr, dpr);
+      const cs = getComputedStyle(document.documentElement), c = k => cs.getPropertyValue(k).trim(); return { g, W, H, mute: c('--mute') || '#888', go: c('--go') || '#0a7', ink: c('--ink') || '#000', line: c('--line') || '#ddd' }
+    }
+    function drawCmp(A, B, lim) {
+      const c = cv2($('#cmpChart')); if (!c) return; const { g, W, H } = c;
+      const step = Math.max(10, lim / 150), ds = []; for (let x = step; x <= lim; x += step)ds.push([x, eAt(A, x) - eAt(B, x)]);
+      const mx = Math.max(5, ...ds.map(d => Math.abs(d[1]))), pl = 44, pb = 20, mid = (H - pb) / 2, bw = (W - pl - 6) / ds.length;
+      g.font = '12px sans-serif'; g.fillStyle = c.mute; g.textAlign = 'right'; g.fillText('+' + Math.round(mx) + ' s', pl - 6, 12); g.fillText('−' + Math.round(mx) + ' s', pl - 6, H - pb);
+      ds.forEach((d, i) => { const v = -d[1], h = Math.abs(v) / mx * (mid - 6); g.fillStyle = v >= 0 ? '#2BB88A' : '#E5533D'; g.fillRect(pl + i * bw, v > 0 ? mid - h : mid, Math.max(bw - .5, 1), h) });
+      g.strokeStyle = c.line; g.beginPath(); g.moveTo(pl, mid); g.lineTo(W - 6, mid); g.stroke();
+      g.fillStyle = c.mute; g.textAlign = 'center'; for (let k = 1; k * 1000 <= lim; k++)g.fillText(k + '', pl + (k * 1000 / lim) * (W - pl - 6), H - 5)
+    }
+    function drawBars(cv, labels, vals, fmtv) {
+      const c = cv2(cv); if (!c) return; const { g, W, H } = c, mx = Math.max(...vals, 1), n = vals.length, bw = W / n, top = 18, bot = 20; g.textAlign = 'center'; g.font = '12px sans-serif';
+      vals.forEach((v, i) => {
+        const h = (H - top - bot) * v / mx, x = i * bw + bw * .18, w = bw * .64; g.globalAlpha = i === n - 1 ? 1 : .55; g.fillStyle = c.go; g.fillRect(x, H - bot - h, w, v > 0 ? Math.max(h, 2) : 0); g.globalAlpha = 1;
+        g.fillStyle = v > 0 ? c.ink : c.mute; g.fillText(v > 0 ? fmtv(v) : '', x + w / 2, H - bot - h - 4); g.fillStyle = c.mute; g.fillText(labels[i], x + w / 2, H - 5)
+      })
+    }
+    function drawTrend(cv, labels, vals) {
+      const c = cv2(cv); if (!c) return; const { g, W, H } = c, ok = vals.filter(v => v != null), n = vals.length, bw = W / n; g.textAlign = 'center'; g.font = '12px sans-serif';
+      labels.forEach((l, i) => { g.fillStyle = c.mute; g.fillText(l, bw * i + bw / 2, H - 5) });
+      if (!ok.length) { g.fillText('No runs in the last 8 weeks', W / 2, H / 2); return }
+      const lo = Math.min(...ok), hi = Math.max(...ok), pad = (hi - lo) * .25 || 10, top = 22, bot = 22, Y = v => top + (v - (lo - pad)) / (hi - lo + 2 * pad) * (H - top - bot);
+      g.strokeStyle = c.go; g.lineWidth = 3; g.lineJoin = 'round'; g.beginPath(); let on = false;
+      vals.forEach((v, i) => { if (v == null) return; const x = bw * i + bw / 2; on ? g.lineTo(x, Y(v)) : g.moveTo(x, Y(v)); on = true }); g.stroke();
+      vals.forEach((v, i) => { if (v == null) return; const x = bw * i + bw / 2; g.fillStyle = c.go; g.beginPath(); g.arc(x, Y(v), 4, 0, 7); g.fill(); g.fillStyle = c.ink; g.fillText(fmtP(v), x, Y(v) - 9) })
+    }
+    function weekStats(a, cnt = 8) {
+      const n = new Date(), dow = (n.getDay() + 6) % 7, out = [];
+      for (let k = cnt - 1; k >= 0; k--) {
+        const s = new Date(n.getFullYear(), n.getMonth(), n.getDate() - dow - 7 * k), e = new Date(n.getFullYear(), n.getMonth(), n.getDate() - dow - 7 * k + 7),
+        rs = a.filter(r => r.date >= s.getTime() && r.date < e.getTime());
+        out.push({ lab: s.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }), dist: rs.reduce((t, r) => t + r.dist, 0), secs: rs.reduce((t, r) => t + r.secs, 0), n: rs.length })
+      }
+      return out
+    }
+    function histExtras(a, host) {
+      const w = weekStats(a), pb = pbs(a), d = document.createElement('div'), t = w[7].dist, lw = w[6].dist; let h = '';
+      const fd = x => new Date(x).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }), row = (l, v, sub) => `<div class="eff"><span>${l}</span><span><b>${v}</b> <span class="lbl">${sub || ''}</span></span></div>`;
+      if (lw >= 3000 && t > lw * 1.1) h += `<div class="chip w" style="margin-top:12px"><b>Weekly distance up ${Math.round((t / lw - 1) * 100)}%</b><span>This week is already ${((t - lw) / 1000).toFixed(1)} km above last week. A common rule of thumb is to keep weekly increases under about 10%.</span></div>`;
+      let rc = EFF.map(([D, l]) => pb[D] ? row(l, fmtT(pb[D].t), fd(pb[D].date)) : row(l, '--', '')).join('') + (pb.long ? row('Longest run', (pb.long.dist / 1000).toFixed(2) + ' km', fd(pb.long.date)) : '');
+      const base = [10000, 5000, 3000].find(D => pb[D]);
+      if (base) { const T1 = pb[base].t; rc += '<div class="lbl" style="margin-top:12px">Race predictions</div>' + [[5000, '5 km'], [10000, '10 km'], [21097.5, 'Half marathon']].map(([D, l]) => row(l, fmtT(D === base ? T1 : T1 * Math.pow(D / base, 1.06)), '')).join('') + `<p class="small">Estimated from your best ${base / 1000} km using the Riegel formula. Real race times depend on training for the distance.</p>` }
+      h += `<details open><summary>Records &amp; predictions</summary><div class="card">${rc}</div></details>`;
+      h += '<details open><summary>Last 8 weeks</summary><div class="lbl">Distance (km)</div><canvas id="wkbars"></canvas><div class="lbl" style="margin-top:8px">Average pace (/km)</div><canvas id="wkpace"></canvas></details>';
+      d.innerHTML = h; host.appendChild(d);
+      drawBars($('#wkbars'), w.map(x => x.lab), w.map(x => x.dist / 1000), v => v.toFixed(1));
+      drawTrend($('#wkpace'), w.map(x => x.lab), w.map(x => x.n && x.dist > 50 ? x.secs / (x.dist / 1000) : null))
+    }
+    function parseGpx(txt) {
+      const doc = new DOMParser().parseFromString(txt, 'application/xml'), tp = [...doc.getElementsByTagName('trkpt')];
+      if (tp.length < 5) throw new Error('No track points found.');
+      const pts = []; let d = 0, e = 0, prev = null, t0 = null;
+      for (const n of tp) {
+        const la = +n.getAttribute('lat'), lo = +n.getAttribute('lon'), te = n.getElementsByTagName('time')[0];
+        if (!te) throw new Error('This GPX has no timestamps.'); const t = Date.parse(te.textContent); if (!isFinite(t) || !isFinite(la) || !isFinite(lo)) continue;
+        if (t0 == null) t0 = t;
+        if (prev) { const dt = (t - prev.t) / 1000; if (dt <= 0) continue; e += Math.min(dt, 15); d += hav(prev, { la, lo }) }
+        prev = { la, lo, t }; pts.push([+la.toFixed(6), +lo.toFixed(6), Math.round(e * 10) / 10, Math.round(d)])
+      }
+      return { id: Date.now(), date: t0, secs: e, dist: d, gap: 0, stopped: 0, imp: 1, pts }
+    }
+    $('#impGpx').onclick = () => $('#gpxFile').click();
+    $('#gpxFile').onchange = async ev => {
+      const f = ev.target.files[0]; ev.target.value = ''; if (!f) return;
+      try {
+        const rec = parseGpx(await f.text()); if (rec.dist < 100) throw new Error('That track is too short (under 100 m).');
+        const all = load(); all.push(rec); all.sort((a, b) => b.date - a.date); save(all); renderList(); toast('GPX imported')
+      }
+      catch (err) { alert('Could not import: ' + err.message) }
+    };
 
-/* ---------- settings, GPS check, countdown, voice, auto-pause ---------- */
-let auto=false,lastMove=0,pre=null,gpsErr='',AC=null,cdT=null,toastT=null;
-const OK='runlog.opts';let opts={auto:true,voice:true,theme:'auto'};
-try{Object.assign(opts,JSON.parse(localStorage.getItem(OK))||{})}catch(e){}
-const saveOpts=()=>{try{localStorage.setItem(OK,JSON.stringify(opts))}catch(e){}};
-function applyTheme(){const r=document.documentElement;opts.theme==='auto'?r.removeAttribute('data-theme'):r.setAttribute('data-theme',opts.theme)}
-applyTheme();
-$('#oAuto').checked=opts.auto;$('#oVoice').checked=opts.voice;
-$('#oAuto').onchange=e=>{opts.auto=e.target.checked;saveOpts()};
-$('#oVoice').onchange=e=>{opts.voice=e.target.checked;saveOpts();if(opts.voice)say('Voice updates on')};
-[['auto','Auto'],['light','Light'],['dark','Dark']].forEach(([v,t])=>{const b=document.createElement('button');b.className='ghost'+(opts.theme===v?' on':'');b.textContent=t;
-  b.onclick=()=>{opts.theme=v;saveOpts();applyTheme();[...$('#thSeg').children].forEach(x=>x.classList.toggle('on',x===b));if(cur&&$('#det').classList.contains('on'))drawPace(expand(cur),cur.secs/(cur.dist/1000))};$('#thSeg').appendChild(b)});
-function toast(m){const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toastT);toastT=setTimeout(()=>t.style.display='none',2500)}
+    /* ---------- settings, GPS check, countdown, voice, auto-pause ---------- */
+    let auto = false, lastMove = 0, pre = null, gpsErr = '', AC = null, cdT = null, toastT = null;
+    const OK = 'runlog.opts'; let opts = { auto: true, voice: true, theme: 'auto' }; opts.mode = 'free';
+    try { Object.assign(opts, JSON.parse(localStorage.getItem(OK)) || {}) } catch (e) { }
+    const saveOpts = () => { try { localStorage.setItem(OK, JSON.stringify(opts)) } catch (e) { } };
+    function applyTheme() { const r = document.documentElement; opts.theme === 'auto' ? r.removeAttribute('data-theme') : r.setAttribute('data-theme', opts.theme) }
+    applyTheme();
+    $('#oAuto').checked = opts.auto; $('#oVoice').checked = opts.voice;
+    $('#oAuto').onchange = e => { opts.auto = e.target.checked; saveOpts() };
+    $('#oVoice').onchange = e => { opts.voice = e.target.checked; saveOpts(); if (opts.voice) say('Voice updates on') };
+    [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']].forEach(([v, t]) => {
+      const b = document.createElement('button'); b.className = 'ghost' + (opts.theme === v ? ' on' : ''); b.textContent = t;
+      b.onclick = () => { opts.theme = v; saveOpts(); applyTheme();[...$('#thSeg').children].forEach(x => x.classList.toggle('on', x === b)); if (cur && $('#det').classList.contains('on')) drawPace(expand(cur), cur.secs / (cur.dist / 1000)) }; $('#thSeg').appendChild(b)
+    });
+    function toast(m) { const t = $('#toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => t.style.display = 'none', 2500) }
 
-function gpsUI(){const a=lastAcc;let c='#C98A00',t=gpsErr||'Searching for GPS…';
-  if(a!=null){if(a<=15){c='var(--go)';t=`GPS ready · ±${Math.round(a)} m`}else if(a<=25){t=`GPS okay · ±${Math.round(a)} m`}else{c='var(--stop)';t=`Weak GPS · ±${Math.round(a)} m`}}
-  else if(gpsErr)c='var(--stop)';
-  $('#gps').firstChild.style.background=c;$('#gtxt').textContent=t}
-function onPre(p){lastAcc=p.coords.accuracy;gpsErr='';gpsUI()}
-function onPreErr(e){gpsErr=e.code===1?'Location blocked. Allow it in browser settings.':'';gpsUI()}
-function syncPre(){
-  const want=st==='idle'&&$('#rec').classList.contains('on')&&document.visibilityState==='visible'&&'geolocation'in navigator;
-  if(want&&pre==null){lastAcc=null;pre=navigator.geolocation.watchPosition(onPre,onPreErr,{enableHighAccuracy:true,maximumAge:0,timeout:20000})}
-  if(!want&&pre!=null){navigator.geolocation.clearWatch(pre);pre=null}}
-document.addEventListener('visibilitychange',syncPre);
+    function gpsUI() {
+      const a = lastAcc; let c = '#C98A00', t = gpsErr || 'Searching for GPS…';
+      if (a != null) { if (a <= 15) { c = 'var(--go)'; t = `GPS ready · ±${Math.round(a)} m` } else if (a <= 25) { t = `GPS okay · ±${Math.round(a)} m` } else { c = 'var(--stop)'; t = `Weak GPS · ±${Math.round(a)} m` } }
+      else if (gpsErr) c = 'var(--stop)';
+      $('#gps').firstChild.style.background = c; $('#gtxt').textContent = t
+    }
+    function onPre(p) { lastAcc = p.coords.accuracy; gpsErr = ''; gpsUI() }
+    function onPreErr(e) { gpsErr = e.code === 1 ? 'Location blocked. Allow it in browser settings.' : ''; gpsUI() }
+    function syncPre() {
+      const want = st === 'idle' && $('#rec').classList.contains('on') && document.visibilityState === 'visible' && 'geolocation' in navigator;
+      if (want && pre == null) { lastAcc = null; pre = navigator.geolocation.watchPosition(onPre, onPreErr, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 }) }
+      if (!want && pre != null) { navigator.geolocation.clearWatch(pre); pre = null }
+    }
+    document.addEventListener('visibilitychange', syncPre);
 
-function say(t){try{if(window.speechSynthesis)speechSynthesis.speak(new SpeechSynthesisUtterance(t))}catch(e){}}
-function spokenDur(s){s=Math.round(s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;
-  return[h&&`${h} hour${h>1?'s':''}`,m&&`${m} minute${m>1?'s':''}`,(x||!(h||m))&&`${x} second${x!==1?'s':''}`].filter(Boolean).join(' ')}
-function announce(k){const P=run.pts,l=splits(P)[k-1];
-  say(`${k} kilometre${k>1?'s':''}. Time ${spokenDur(P[P.length-1].e)}.`+(l?` Last kilometre ${spokenDur(l.sec)}.`:''))}
-function beep(f,d){try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain();o.frequency.value=f;g.gain.value=.15;o.connect(g);g.connect(AC.destination);o.start();o.stop(AC.currentTime+d)}catch(e){}}
-const vib=ms=>{try{navigator.vibrate&&navigator.vibrate(ms)}catch(e){}};
-function countdown(fn){const o=$('#cd'),n=$('#cdn');o.style.display='flex';let i=3;
-  const step=()=>{if(i>0){n.textContent=i;beep(660,.12);vib(30);i--;cdT=setTimeout(step,1000)}
-    else{n.textContent='GO';beep(990,.35);vib(120);fn();cdT=setTimeout(()=>{o.style.display='none'},700)}};
-  o.onclick=()=>{clearTimeout(cdT);o.style.display='none'};step()}
-function startFlow(){
-  if($('#cd').style.display==='flex')return;
-  if(!('geolocation'in navigator)){$('#status').textContent='This browser has no location support.';return}
-  if(lastAcc==null||lastAcc>25){if(!confirm('GPS signal is weak or still searching. Start anyway?'))return}
-  try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();AC.resume()}catch(e){}
-  if(opts.voice)say('Get ready');
-  countdown(start)}
-$('#startBtn').onclick=startFlow;
+    function say(t) {
+      try {
+        if (!window.speechSynthesis) return; const u = new SpeechSynthesisUtterance(t); u.volume = opts.vol ?? 1; u.rate = opts.rate ?? 1;
+        const v = opts.vname && speechSynthesis.getVoices().find(x => x.name === opts.vname); if (v) { u.voice = v; u.lang = v.lang } speechSynthesis.speak(u)
+      } catch (e) { }
+    }
+    function spokenDur(s) {
+      s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
+      return [h && `${h} hour${h > 1 ? 's' : ''}`, m && `${m} minute${m > 1 ? 's' : ''}`, (x || !(h || m)) && `${x} second${x !== 1 ? 's' : ''}`].filter(Boolean).join(' ')
+    }
+    function announce(k) {
+      const P = run.pts, l = splits(P)[k - 1]; beep(880, .15); vib(120);
+      setTimeout(() => say(`${k} kilometre${k > 1 ? 's' : ''}. Time ${spokenDur(P[P.length - 1].e)}.` + (l ? ` Last kilometre ${spokenDur(l.sec)}.` : '')), 300)
+    }
+    function beep(f, d) { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); const o = AC.createOscillator(), g = AC.createGain(); o.frequency.value = f; o.type = 'square'; g.gain.value = .1 + (opts.vol ?? 1) * .35; o.connect(g); g.connect(AC.destination); o.start(); o.stop(AC.currentTime + d) } catch (e) { } }
+    const vib = ms => { try { navigator.vibrate && navigator.vibrate(ms) } catch (e) { } };
+    function countdown(fn) {
+      const o = $('#cd'), n = $('#cdn'); o.style.display = 'flex'; let i = 3;
+      const step = () => {
+        if (i > 0) { n.textContent = i; beep(660, .12); vib(30); i--; cdT = setTimeout(step, 1000) }
+        else { n.textContent = 'GO'; beep(990, .35); vib(120); fn(); cdT = setTimeout(() => { o.style.display = 'none' }, 700) }
+      };
+      o.onclick = () => { clearTimeout(cdT); o.style.display = 'none' }; step()
+    }
+    function startFlow() {
+      if ($('#cd').style.display === 'flex') return;
+      if (!('geolocation' in navigator)) { $('#status').textContent = 'This browser has no location support.'; return }
+      if (lastAcc == null || lastAcc > 25) { if (!confirm('GPS signal is weak or still searching. Start anyway?')) return }
+      try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); AC.resume() } catch (e) { }
+      if (opts.voice) say('Get ready');
+      countdown(start)
+    }
+    $('#startBtn').onclick = startFlow;
 
-function autoPause(){auto=true;st='paused';pauseAt=lastMove;buttons();
-  $('#status').textContent='Auto-paused. Moving again will resume.';if(opts.voice)say('Paused')}
-function autoResume(){paused+=Date.now()-pauseAt;st='running';auto=false;newSeg=false;lastMove=Date.now();buttons();armLock();
-  $('#status').textContent='';if(opts.voice)say('Resumed')}
+    function autoPause() {
+      auto = true; st = 'paused'; pauseAt = lastMove; buttons();
+      $('#status').textContent = 'Auto-paused. Moving again will resume.'; if (opts.voice) say('Paused')
+    }
+    function autoResume() {
+      paused += Date.now() - pauseAt; st = 'running'; auto = false; newSeg = false; lastMove = Date.now(); buttons(); armLock();
+      $('#status').textContent = ''; if (opts.voice) say('Resumed')
+    }
 
-buttons();ui();checkRecover();
-</script>
+    /* ---------- intervals, target pace, goals, plans, achievements, heatmap ---------- */
+    opts = Object.assign({ iv: { warm: 5, work: 60, rest: 90, rounds: 8, cool: 5, lw: 'Work', lr: 'Rest' }, tp: 0, tol: 10, dgoal: 0, goal: 0, plan: null, pend: null, planDone: false, bestStreak: 0 }, opts);
+    if (!opts.mode) opts.mode = 'free';
+    const pMS = t => { t = String(t).trim(); if (!t) return 0; if (t.includes(':')) { const [m, x] = t.split(':'); return (+m || 0) * 60 + (+x || 0) } return (+t || 0) * 60 }, fMS = x => x ? fmtT(x) : '';
+    const ivDur = v => v.warm * 60 + v.rounds * v.work + (v.rounds - 1) * v.rest + v.cool * 60;
+    let ivIdx = -1, ivCur = null, ivRem = 0, devSince = 0, devCls = '', lastAlert = 0, hmap = null;
+    const rw = (w, r, n) => ({ t: `Run ${fmtT(w)} / walk ${fmtT(r)} × ${n}`, iv: { work: w, rest: r, rounds: n, warm: 5, cool: 5, lw: 'Run', lr: 'Walk' } });
+    const nonstop = m => ({ t: `Run ${m} min nonstop`, iv: { work: m * 60, rest: 0, rounds: 1, warm: 5, cool: 5, lw: 'Run', lr: 'Walk' } });
+    const kmS = (k, l) => ({ t: `${l} ${k} km`, km: k });
+    const PLANS = {
+      c25k: { name: 'Couch to 5K', sub: '8 weeks, 3 sessions a week. Run/walk intervals that build up to 30 minutes nonstop.', weeks: [rw(60, 90, 8), rw(90, 120, 6), rw(180, 90, 5), rw(300, 120, 4), rw(480, 120, 3), rw(600, 120, 3), nonstop(20), nonstop(30)].map(x => [x, x, x]) },
+      k10: { name: '5K to 10K', sub: '6 weeks, 3 runs a week: two easy runs and one long run.', weeks: [[4, 5, 6], [5, 5, 7], [5, 6, 8], [4, 5, 6], [5, 6, 9], [5, 5, 10]].map(w => [kmS(w[0], 'Easy run'), kmS(w[1], 'Easy run'), kmS(w[2], 'Long run')]) }
+    };
+
+    /* --- intervals --- */
+    function buildProg() {
+      const v = opts.iv, ph = []; let t = 0;
+      const add = (k, n, sec, r) => { if (sec > 0) { ph.push({ k, n, s: t, e: t + sec, r }); t += sec } };
+      add('wu', 'Warm-up', v.warm * 60);
+      for (let i = 1; i <= v.rounds; i++) { add('w', v.lw || 'Work', v.work, i); if (i < v.rounds) add('r', v.lr || 'Rest', v.rest, i) }
+      add('cd', 'Cool-down', v.cool * 60); return ph
+    }
+    function ivTick() {
+      const b = $('#ivb');
+      if (!run || !run.iv || st === 'idle') { b.style.display = 'none'; ivCur = null; $('#lph').textContent = ''; return }
+      if (st !== 'running') return;
+      const e = elapsed(), ph = run.iv.ph; let i = ph.findIndex(p => e >= p.s && e < p.e); if (i < 0) i = ph.length;
+      if (i !== ivIdx) { ivIdx = i; ivRem = 0; ivCue(i) }
+      if (i >= ph.length) { b.style.display = 'flex'; b.className = 'ivb cd'; $('#ivn').textContent = 'Intervals complete'; $('#ivr').textContent = ''; $('#ivt').textContent = ''; ivCur = null; $('#lph').textContent = 'Intervals complete'; return }
+      const p = ph[i], rem = Math.ceil(p.e - e); ivCur = p;
+      if (rem <= 3 && rem > 0 && rem !== ivRem) { ivRem = rem; beep(440, .08) }
+      b.style.display = 'flex'; b.className = 'ivb ' + p.k; $('#ivn').textContent = p.n; $('#ivr').textContent = p.r ? `${p.r}/${run.iv.R}` : ''; $('#ivt').textContent = fmtT(rem);
+      $('#lph').textContent = `${p.n}${p.r ? ` ${p.r}/${run.iv.R}` : ''} · ${fmtT(rem)}`
+    }
+    function ivCue(i) {
+      const iv = run.iv, ph = iv.ph;
+      if (i >= ph.length) { beep(990, .4); vib([300, 100, 300]); if (opts.voice) say('Intervals complete. Well done.'); return }
+      const p = ph[i]; beep(p.k === 'w' ? 880 : 600, .3); vib(p.k === 'w' ? [250] : [120, 80, 120]);
+      if (opts.voice) say(p.k === 'w' ? `${p.n}. Round ${p.r} of ${iv.R}` : p.k === 'cd' ? 'Cool down' : p.n)
+    }
+    function dAt(P, t) {
+      let lo = 0, hi = P.length - 1; if (t <= P[0].e) return P[0].d; if (t >= P[hi].e) return P[hi].d;
+      while (hi - lo > 1) { const m = (lo + hi) >> 1; P[m].e <= t ? lo = m : hi = m } const a = P[lo], b = P[hi], sp = b.e - a.e; return sp > 0 ? a.d + (t - a.e) / sp * (b.d - a.d) : a.d
+    }
+    function ivStats(r, P) { return r.iv.ph.filter(p => p.s < r.secs - 1).map(p => { const e = Math.min(p.e, r.secs), d = dAt(P, e) - dAt(P, p.s), t = e - p.s; return { ...p, t, d, pace: d > 20 ? t / (d / 1000) : null, full: p.e <= r.secs + 1 } }) }
+    function renderIv(r, P) {
+      const sec = $('#ivSec'); if (!r.iv) { sec.style.display = 'none'; return } sec.style.display = 'block';
+      $('#ivOut').innerHTML = '<table class="cmpt"><tr><th>Phase</th><th>Time</th><th>Distance</th><th>Pace</th></tr>' + ivStats(r, P).map(p => `<tr><td>${p.n}${p.r ? ' ' + p.r : ''}</td><td>${fmtT(p.t)}</td><td>${Math.round(p.d)} m</td><td>${p.pace ? fmtP(p.pace) : '--'}</td></tr>`).join('') + '</table>'
+    }
+
+    /* --- target pace --- */
+    function paceTick() {
+      const tg = $('#tgt');
+      if (!opts.tp || st !== 'running' || (run && run.iv && (!ivCur || ivCur.k !== 'w'))) { tg.style.display = 'none'; devSince = 0; return }
+      const cp = curPace(); tg.style.display = 'block';
+      if (!isFinite(cp)) { tg.textContent = `Target ${fmtP(opts.tp)}/km`; tg.className = 'tgt'; devSince = 0; return }
+      const df = cp - opts.tp, cls = Math.abs(df) <= opts.tol ? 'ok' : df > 0 ? 'slow' : 'fast';
+      tg.textContent = `Target ${fmtP(opts.tp)} · ${cls === 'ok' ? 'On pace' : cls === 'slow' ? Math.round(df) + ' s/km too slow' : Math.round(-df) + ' s/km too fast'}`; tg.className = 'tgt ' + cls;
+      if (cls === 'ok') { devSince = 0; return }
+      const now = Date.now(); if (!devSince || devCls !== cls) { devSince = now; devCls = cls; return }
+      if (now - devSince > 10000 && now - lastAlert > 30000) { lastAlert = now; beep(cls === 'slow' ? 520 : 880, .3); vib(cls === 'slow' ? [150, 80, 150] : [400]); if (opts.voice) say(cls === 'slow' ? 'Speed up' : 'Slow down') }
+    }
+
+    /* --- run setup UI --- */
+    function weekDist() { return weekStats(load(), 1)[0].dist }
+    function nextSession() {
+      const pl = opts.plan; if (!pl || !PLANS[pl.id]) return null; const W = PLANS[pl.id].weeks;
+      for (let w = 0; w < W.length; w++)for (let x = 0; x < W[w].length; x++)if (!pl.done[`${w}-${x}`]) return { w, s: x, se: W[w][x] }; return null
+    }
+    function planCount() { const pl = opts.plan, W = PLANS[pl.id].weeks; return [Object.keys(pl.done).length, W.reduce((t, w) => t + w.length, 0)] }
+    function loadSession(w, x) {
+      const se = PLANS[opts.plan.id].weeks[w][x];
+      if (se.iv) { opts.mode = 'iv'; opts.iv = Object.assign({}, se.iv); opts.dgoal = 0 } else { opts.mode = 'free'; opts.dgoal = se.km }
+      opts.pend = { id: opts.plan.id, w, s: x }; saveOpts(); syncSetup(); show('rec'); toast('Session loaded. Tap START when ready.')
+    }
+    function renderRec() {
+      $('#goalLine').textContent = opts.goal ? `This week: ${(weekDist() / 1000).toFixed(1)} / ${opts.goal} km` : '';
+      const pb = $('#planBox'), nx = nextSession(); pb.innerHTML = ''; pb.style.display = nx ? 'block' : 'none'; if (!nx) return;
+      const loaded = opts.pend && opts.pend.w === nx.w && opts.pend.s === nx.s && opts.pend.id === opts.plan.id;
+      pb.innerHTML = `<span class="lbl">${PLANS[opts.plan.id].name} · Week ${nx.w + 1}, session ${nx.s + 1} of ${PLANS[opts.plan.id].weeks[nx.w].length}</span><div style="font-weight:600;margin:2px 0 8px">${nx.se.t}</div>`;
+      const b = document.createElement('button'); b.className = loaded ? 'ghost' : 'go'; b.style.cssText = 'min-height:44px;padding:8px;font-size:16px'; b.textContent = loaded ? 'Loaded for your next run' : 'Load this session';
+      if (loaded) b.disabled = true; else b.onclick = () => loadSession(nx.w, nx.s); pb.appendChild(b)
+    }
+    function syncSetup() {
+      const v = opts.iv;
+      $('#ivWarm').value = v.warm; $('#ivCool').value = v.cool; $('#ivWork').value = fMS(v.work); $('#ivRest').value = fMS(v.rest); $('#ivRounds').value = v.rounds;
+      $('#tpIn').value = fMS(opts.tp); $('#tolSel').value = String(opts.tol); $('#dgIn').value = opts.dgoal || '';
+      [...$('#modeSeg').children].forEach(b => b.classList.toggle('on', b.dataset.v === opts.mode));
+      $('#ivBox').style.display = opts.mode === 'iv' ? 'block' : 'none'; $('#clrPend').style.display = opts.pend ? 'block' : 'none';
+      const bits = []; if (opts.mode === 'iv') bits.push(`${v.rounds} × ${fMS(v.work) || '0:00'} ${(v.lw || 'work').toLowerCase()} / ${fMS(v.rest) || '0:00'} ${(v.lr || 'rest').toLowerCase()}`);
+      if (opts.tp) bits.push(`Target ${fMS(opts.tp)}/km`); if (opts.dgoal) bits.push(`Goal ${opts.dgoal} km`); if (opts.pend) bits.push('Plan session');
+      $('#setupSum').textContent = bits.join(' · '); renderRec()
+    }
+    [['free', 'Free run'], ['iv', 'Intervals']].forEach(([v, t]) => { const b = document.createElement('button'); b.className = 'ghost'; b.dataset.v = v; b.textContent = t; b.onclick = () => { opts.mode = v; saveOpts(); syncSetup() }; $('#modeSeg').appendChild(b) });
+    [['Run/walk 1:00 / 1:00 × 10', { warm: 5, work: 60, rest: 60, rounds: 10, cool: 5, lw: 'Run', lr: 'Walk' }], ['Short 0:30 / 0:30 × 10', { warm: 5, work: 30, rest: 30, rounds: 10, cool: 5, lw: 'Fast', lr: 'Easy' }], ['Tempo 4:00 / 1:00 × 5', { warm: 10, work: 240, rest: 60, rounds: 5, cool: 5, lw: 'Fast', lr: 'Easy' }]].forEach(([t, v]) => {
+      const b = document.createElement('button'); b.className = 'ghost'; b.textContent = t; b.style.fontSize = '13px'; b.onclick = () => { opts.mode = 'iv'; opts.iv = Object.assign({}, v); opts.pend = null; saveOpts(); syncSetup() }; $('#presets').appendChild(b)
+    });
+    const setIv = (k, v) => { opts.iv[k] = v; saveOpts(); syncSetup() };
+    $('#ivWarm').onchange = e => setIv('warm', Math.max(0, +e.target.value || 0));
+    $('#ivCool').onchange = e => setIv('cool', Math.max(0, +e.target.value || 0));
+    $('#ivWork').onchange = e => setIv('work', Math.max(5, pMS(e.target.value) || 60));
+    $('#ivRest').onchange = e => setIv('rest', Math.max(0, pMS(e.target.value)));
+    $('#ivRounds').onchange = e => setIv('rounds', Math.min(50, Math.max(1, Math.round(+e.target.value || 1))));
+    $('#tpIn').onchange = e => { opts.tp = pMS(e.target.value); saveOpts(); syncSetup() };
+    $('#tolSel').onchange = e => { opts.tol = +e.target.value; saveOpts() };
+    $('#dgIn').onchange = e => { opts.dgoal = Math.max(0, +e.target.value || 0); saveOpts(); syncSetup() };
+    $('#clrPend').onclick = () => { opts.pend = null; saveOpts(); syncSetup() };
+
+    /* --- streak, achievements, saving a run --- */
+    function streakNow(a) { const G = (opts.goal || 0) * 1000; if (!G) return 0; const w = weekStats(a, 52); let i = w.length - 1, n = 0; if (w[i].dist >= G) n++; i--; while (i >= 0 && w[i].dist >= G) { n++; i-- } return n }
+    const need = (D, lim) => (a, c) => { const b = c.pb[D]; return [!!b && b.t < lim, b ? 'Best ' + fmtT(b.t) : 'Not yet'] };
+    const big = (n, l) => a => { const m = Math.max(0, ...a.map(r => r.dist)) / 1000; return [m >= n, Math.min(m, n).toFixed(1) + '/' + l + ' km'] };
+    const tot = n => a => { const k = a.reduce((t, r) => t + r.dist, 0) / 1000; return [k >= n, Math.min(k, n).toFixed(0) + '/' + n + ' km'] };
+    const cnt = n => a => [a.length >= n, Math.min(a.length, n) + '/' + n];
+    const ACH = [['first', 'First run', 'Save your first run', cnt(1)], ['r10', '10 runs', 'Save 10 runs', cnt(10)], ['r50', '50 runs', 'Save 50 runs', cnt(50)],
+    ['k100', '100 km total', 'Run 100 km in total', tot(100)], ['k500', '500 km total', 'Run 500 km in total', tot(500)],
+    ['d5', 'First 5K', 'Run 5 km in one go', big(5, 5)], ['d10', 'First 10K', 'Run 10 km in one go', big(10, 10)], ['d21', 'Half marathon', 'Run 21.1 km in one go', (a) => { const m = Math.max(0, ...a.map(r => r.dist)) / 1000; return [m >= 21.0975, Math.min(m, 21.1).toFixed(1) + '/21.1 km'] }],
+    ['mon10', 'Busy month', 'Run 10 times in one calendar month', a => { const c = {}; a.forEach(r => { const d = new Date(r.date), k = d.getFullYear() + '-' + d.getMonth(); c[k] = (c[k] || 0) + 1 }); const m = Math.max(0, ...Object.values(c)); return [m >= 10, Math.min(m, 10) + '/10'] }],
+    ['p1', 'Fast km', 'Run a km in under 5:00', need(1000, 300)], ['p5a', '5K under 30', 'Run 5 km in under 30:00', need(5000, 1800)], ['p5b', '5K under 25', 'Run 5 km in under 25:00', need(5000, 1500)], ['p10', '10K under 60', 'Run 10 km in under 60:00', need(10000, 3600)],
+    ['str4', '4-week streak', 'Hit your weekly goal 4 weeks in a row', (a, c) => { const b = Math.max(opts.bestStreak || 0, c.streak); return [b >= 4, Math.min(b, 4) + '/4 weeks'] }],
+    ['plan', 'Plan finisher', 'Complete a training plan', () => [!!opts.planDone, opts.planDone ? 'Done' : 'Not yet']]];
+    function earnedList(a) { const c = { pb: pbs(a), streak: streakNow(a) }; return ACH.map(x => { const [d, p] = x[3](a, c); return { id: x[0], label: x[1], desc: x[2], done: d, prog: p } }) }
+    const earned = a => new Set(earnedList(a).filter(x => x.done).map(x => x.id));
+    function commitRun(rec, r) {
+      const before = earned(load()); if (r.iv) rec.iv = r.iv; if (r.ps) rec.ps = r.ps;
+      const all = load(); all.unshift(rec); save(all);
+      const sn = streakNow(all); if (sn > (opts.bestStreak || 0)) opts.bestStreak = sn;
+      let msg = 'Run saved'; const ps = r.ps, pl = opts.plan;
+      if (ps && pl && pl.id === ps.id && PLANS[pl.id]) {
+        const se = PLANS[pl.id].weeks[ps.w][ps.s], key = `${ps.w}-${ps.s}`;
+        const ok = se.iv ? rec.secs >= ivDur(se.iv) * .8 : rec.dist >= se.km * 900;
+        if (!pl.done[key]) {
+          if (ok) { pl.done[key] = rec.id; opts.pend = null; msg = 'Run saved · Plan session done'; if (!nextSession()) { opts.planDone = true; msg += ' · Plan complete!' } }
+          else msg = 'Run saved · Plan session not marked done (shorter than planned)'
+        }
+      }
+      saveOpts();
+      const nw = [...earned(all)].filter(id => !before.has(id)).map(id => ACH.find(x => x[0] === id)[1]);
+      openRun(rec.id); toast(msg + (nw.length ? ' · Unlocked: ' + nw.join(', ') : '')); syncSetup()
+    }
+
+    /* --- Goals tab --- */
+    const ring = p => `<svg width="110" height="110" viewBox="0 0 120 120"><circle cx="60" cy="60" r="50" fill="none" style="stroke:var(--line)" stroke-width="12"/><circle cx="60" cy="60" r="50" fill="none" style="stroke:var(--go)" stroke-width="12" stroke-linecap="round" stroke-dasharray="${314.16 * Math.min(p, 1)} 314.16" transform="rotate(-90 60 60)"/><text x="60" y="68" text-anchor="middle" font-size="26" font-weight="700" style="fill:var(--ink);font-family:var(--num)">${Math.round(p * 100)}%</text></svg>`;
+    function renderGoals() {
+      const a = load(), w = weekStats(a, 1)[0], G = opts.goal || 0, sn = streakNow(a);
+      if (sn > (opts.bestStreak || 0)) { opts.bestStreak = sn; saveOpts() }
+      $('#goalCard').innerHTML = `<div style="display:flex;align-items:center;gap:16px">${ring(G ? w.dist / (G * 1000) : 0)}<div style="flex:1"><div class="lbl">This week</div><b class="gv">${(w.dist / 1000).toFixed(1)}${G ? ' / ' + G : ''} km</b>${G ? `<div class="lbl">Streak: ${sn} week${sn === 1 ? '' : 's'}${opts.bestStreak > sn ? ' · best ' + opts.bestStreak : ''}</div>` : '<div class="lbl">Set a weekly goal to track progress and streaks.</div>'}</div></div><div class="frow" style="grid-template-columns:1fr"><label>Weekly goal (km)<input class="in" id="goalIn" inputmode="decimal" placeholder="e.g. 20" value="${G || ''}"></label></div>`;
+      $('#goalIn').onchange = e => { opts.goal = Math.max(0, +e.target.value || 0); saveOpts(); renderGoals(); renderRec() };
+      const pc = $('#planCard');
+      if (!opts.plan) {
+        pc.innerHTML = Object.entries(PLANS).map(([id, p]) => `<div class="card" style="margin-bottom:10px"><b class="pn">${p.name}</b><p class="lbl" style="margin:4px 0 10px">${p.sub}</p><button class="go" data-plan="${id}" style="min-height:44px;font-size:16px">Start plan</button></div>`).join('');
+        pc.querySelectorAll('[data-plan]').forEach(b => b.onclick = () => { opts.plan = { id: b.dataset.plan, done: {} }; opts.planDone = false; opts.pend = null; saveOpts(); renderGoals(); renderRec(); toast('Plan started. Load your first session on the Record tab.') })
+      }
+      else {
+        const p = PLANS[opts.plan.id], [dn, tt] = planCount(), nx = nextSession();
+        pc.innerHTML = `<div class="card"><b class="pn">${p.name}</b><div class="lbl">${dn} of ${tt} sessions done</div><div class="zbar" style="margin:8px 0"><i style="width:${dn / tt * 100}%;background:var(--go)"></i><i style="flex:1;background:var(--line)"></i></div>`
+          + (nx ? `<div style="font-weight:600">Next: week ${nx.w + 1}, session ${nx.s + 1}</div><div class="lbl">${nx.se.t}</div><button class="go" id="loadNx" style="margin-top:10px;min-height:44px;font-size:16px">Load this session</button>` : '<div style="font-weight:600">Plan complete. Well done!</div>')
+          + '<div style="margin-top:12px">' + p.weeks.map((wk, wi) => `<div class="eff"><span>Week ${wi + 1}<br><span class="lbl">${wk[0].t}</span></span><span>${wk.map((_, si) => opts.plan.done[`${wi}-${si}`] ? '●' : '○').join(' ')}</span></div>`).join('') + '</div><button class="ghost" id="stopPlan" style="margin-top:10px;min-height:44px">Stop plan</button></div>';
+        if (nx) $('#loadNx').onclick = () => loadSession(nx.w, nx.s);
+        $('#stopPlan').onclick = () => { if (confirm('Stop this plan? Your progress in it will be cleared.')) { opts.plan = null; opts.pend = null; saveOpts(); renderGoals(); renderRec() } }
+      }
+      $('#badges').innerHTML = earnedList(a).map(x => `<div class="badge${x.done ? ' on' : ''}"><b>${x.done ? '✓ ' : ''}${x.label}</b><span>${x.desc}</span><em>${x.done ? 'Unlocked' : x.prog}</em></div>`).join('');
+      const hm = $('#hm'), hc = $('#hmc'); if (hmap) { hmap.remove(); hmap = null }
+      if (!a.length) { hm.style.display = 'none'; hc.style.display = 'none'; $('#hmNote').textContent = 'Your runs will appear here.'; return }
+      $('#hmNote').textContent = '';
+      if (!window.L) { hm.style.display = 'none'; hc.style.display = 'block'; heatCanvas(a); return }
+      hc.style.display = 'none'; hm.style.display = 'block'; hmap = L.map('hm');
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(hmap);
+      const pts = []; a.forEach(r => { const P = r.pts.filter((_, i) => i % 3 === 0).map(p => [p[0], p[1]]); if (P.length > 1) { L.polyline(P, { color: '#FF6A3D', weight: 4, opacity: .3 }).addTo(hmap); P.forEach(p => pts.push(p)) } });
+      hmap.fitBounds(L.latLngBounds(pts), { padding: [20, 20] })
+    }
+    function heatCanvas(a) {
+      const cv = $('#hmc'), dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight; if (!W) return; cv.width = W * dpr; cv.height = H * dpr; const g = cv.getContext('2d'); g.scale(dpr, dpr);
+      let la = 0, n = 0, x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity; a.forEach(r => r.pts.forEach(p => { la += p[0]; n++ })); const kx = Math.cos(la / n * Math.PI / 180);
+      a.forEach(r => r.pts.forEach(p => { const x = p[1] * kx, y = -p[0]; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y) }));
+      const pd = 20, sc = Math.min((W - 2 * pd) / Math.max(x1 - x0, 1e-6), (H - 2 * pd) / Math.max(y1 - y0, 1e-6)), ox = (W - (x1 - x0) * sc) / 2, oy = (H - (y1 - y0) * sc) / 2;
+      g.strokeStyle = '#FF6A3D'; g.globalAlpha = .3; g.lineWidth = 3; g.lineJoin = 'round';
+      a.forEach(r => { g.beginPath(); r.pts.forEach((p, i) => { if (i % 3) return; const x = ox + (p[1] * kx - x0) * sc, y = oy + (-p[0] - y0) * sc; i ? g.lineTo(x, y) : g.moveTo(x, y) }); g.stroke() })
+    }
+
+    /* ---------- voice settings ---------- */
+    opts = Object.assign({ vol: 1, rate: 1, vname: '' }, opts);
+    function fillVoices() {
+      const sel = $('#vSel'), all = speechSynthesis.getVoices(), lg = (navigator.language || 'en').slice(0, 2).toLowerCase();
+      let vs = all.filter(v => v.lang.toLowerCase().startsWith(lg)); if (!vs.length) vs = all;
+      sel.innerHTML = '<option value="">Default voice</option>' + vs.map(v => `<option value="${v.name.replace(/"/g, '&quot;')}">${v.name} (${v.lang})</option>`).join(''); sel.value = opts.vname || ''
+    }
+    if (window.speechSynthesis) { fillVoices(); speechSynthesis.onvoiceschanged = fillVoices } else $('#vdet').style.display = 'none';
+    $('#vVol').value = opts.vol; $('#vRate').value = opts.rate;
+    $('#vSel').onchange = e => { opts.vname = e.target.value; saveOpts() };
+    $('#vVol').oninput = e => { opts.vol = +e.target.value; saveOpts() };
+    $('#vRate').oninput = e => { opts.rate = +e.target.value; saveOpts() };
+    $('#vTest').onclick = () => {
+      try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); AC.resume() } catch (e) { }
+      try { speechSynthesis.cancel() } catch (e) { } beep(880, .25); setTimeout(() => say('2 kilometres. Time 11 minutes 40 seconds. Last kilometre 5 minutes 50 seconds.'), 400)
+    };
+
+    syncSetup();
+    buttons(); ui(); checkRecover();
+  </script>
 </body>
+
 </html>
