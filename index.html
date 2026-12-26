@@ -735,6 +735,91 @@
       touch-action: pan-y
     }
 
+    .repbtn {
+      position: absolute;
+      left: 28px;
+      bottom: 12px;
+      z-index: 800;
+      width: auto;
+      flex: none;
+      min-height: 44px;
+      padding: 10px 16px;
+      font-size: 15px;
+      border-radius: 99px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, .3)
+    }
+
+    .repctl {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      margin-top: 10px
+    }
+
+    .repctl button {
+      flex: none;
+      width: auto;
+      min-height: 44px;
+      padding: 8px 14px;
+      font-size: 15px
+    }
+
+    .repctl input {
+      flex: 1;
+      min-width: 0
+    }
+
+    .repctl select {
+      width: auto;
+      flex: none;
+      padding: 8px
+    }
+
+    #recap {
+      position: absolute;
+      left: 28px;
+      right: 28px;
+      bottom: 12px;
+      z-index: 800;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 8px 14px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .5s
+    }
+
+    #recap.on {
+      opacity: 1;
+      pointer-events: auto
+    }
+
+    #recap b {
+      font: 700 15px var(--txt)
+    }
+
+    .rcs {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px
+    }
+
+    .rcs div {
+      text-align: center;
+      font-size: 12px;
+      color: var(--mute)
+    }
+
+    .rcs span {
+      display: block;
+      font: 700 26px var(--num);
+      color: var(--ink)
+    }
+
     .kmk span {
       display: flex;
       align-items: center;
@@ -1137,8 +1222,7 @@
       <h1>Goals</h1>
       <div class="card" id="goalCard"></div>
       <div class="card" style="margin-top:10px">
-        <div class="frow" style="grid-template-columns:1fr;margin-top:0"><label>Body weight (kg), used only for calorie
-            estimates<input class="in" id="wtIn" inputmode="decimal" placeholder="e.g. 65"></label></div>
+        <div class="frow" style="grid-template-columns:1fr;margin-top:0"><label>Body weight (kg), used only for calorie estimates<input class="in" id="wtIn" inputmode="decimal" placeholder="e.g. 65"></label></div>
       </div>
       <h2>Training plan</h2>
       <div id="planCard"></div>
@@ -1159,6 +1243,17 @@
       <div class="mapwrap">
         <div id="lmap"></div><canvas id="map" style="display:none"></canvas>
         <div class="ov" id="ov">Building your map…</div>
+        <button class="go repbtn" id="repOpen" style="display:none"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1l10 6-10 6z" fill="currentColor" /></svg>Replay run</button>
+        <div id="recap"></div>
+      </div>
+      <div id="repBar" style="display:none">
+        <div class="repctl">
+          <button class="go" id="repPP">Pause</button>
+          <input type="range" id="repSl" min="0" max="1000" value="0" aria-label="Replay position">
+          <select id="repSpd" aria-label="Replay speed"><option value="auto">Auto</option><option value="10">10×</option><option value="30">30×</option><option value="60">60×</option></select>
+          <button class="ghost" id="repX" aria-label="Close replay">✕</button>
+        </div>
+        <div class="lbl" id="repRead" style="text-align:center;margin-top:6px"></div>
       </div>
       <div class="legend"><span>Fast</span><i></i><span>Slow</span></div>
       <div class="lbl" id="dtitle" style="margin-top:14px"></div>
@@ -1182,8 +1277,7 @@
         <div id="zones"></div>
       </details>
       <details open>
-        <summary>Pace</summary><canvas id="pchart"></canvas>
-        <p class="small" id="pcRead" style="margin-top:6px"></p>
+        <summary>Pace</summary><canvas id="pchart"></canvas><p class="small" id="pcRead" style="margin-top:6px"></p>
       </details>
       <details open>
         <summary>Splits per km</summary>
@@ -1261,7 +1355,7 @@
         const push = (v === 'det' && curView !== 'det') || (v !== 'rec' && v !== 'det' && curView === 'rec');
         try { (push ? history.pushState : history.replaceState).call(history, { v }, '') } catch (e) { }
       }
-      curView = v;
+      curView = v; if (v !== 'det') stopReplay();
       document.querySelectorAll('section').forEach(s => s.classList.toggle('on', s.id === v));
       document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.dataset.v === (v === 'det' ? 'hist' : v)));
       if (v === 'hist') renderList(); if (v === 'goals') renderGoals(); if (v === 'rec') renderRec(); window.scrollTo(0, 0); syncPre()
@@ -1400,6 +1494,50 @@
       return L
     }
     let pc = null, pcDot = null;
+    let rep = null, repDrag = false, routeLayer = null, repLL = [], repCol = [], kmMarks = [];
+    function repUI(on) { $('#repBar').style.display = on ? 'block' : 'none'; $('#repOpen').style.display = on ? 'none' : 'flex'; $('#recap').classList.remove('on') }
+    function repReset() { if (rep) { cancelAnimationFrame(rep.raf); rep = null } repUI(false) }
+    function repBtn() { $('#repPP').textContent = rep && rep.playing ? 'Pause' : (rep && rep.rt >= rep.total ? 'Replay' : 'Play') }
+    function repFactor() { const v = $('#repSpd').value; return v === 'auto' ? Math.max(1, rep.total / 25) : +v }
+    function startReplay() {
+      if (!window.L || !lmap || !cur || !routeLayer) return; repReset();
+      const P = expand(cur); if (P.length < 3) return;
+      lmap.removeLayer(routeLayer); kmMarks.forEach(k => lmap.removeLayer(k.m)); if (pcDot) { lmap.removeLayer(pcDot); pcDot = null }
+      const ghost = L.polyline(repLL, { color: '#7A8791', weight: 5, opacity: .35, interactive: false }).addTo(lmap);
+      const dot = L.circleMarker(repLL[0], { radius: 9, color: '#fff', weight: 3, fillColor: '#FF6A3D', fillOpacity: 1, interactive: false }).addTo(lmap);
+      rep = { P, total: Math.max(1, P[P.length - 1].e), rt: 0, playing: true, shown: 0, segs: [], ghost, dot, last: 0, raf: 0 };
+      repUI(true); repFrame(0); repBtn(); rep.raf = requestAnimationFrame(repTick)
+    }
+    function stopReplay() {
+      if (!rep) return; cancelAnimationFrame(rep.raf);
+      if (lmap) { rep.segs.forEach(x => lmap.removeLayer(x)); lmap.removeLayer(rep.ghost); lmap.removeLayer(rep.dot); if (routeLayer) lmap.addLayer(routeLayer); kmMarks.forEach(k => lmap.addLayer(k.m)) }
+      rep = null; if (pc) { pc.x = null; paintPace() } repUI(false)
+    }
+    function repTick(t) {
+      if (!rep) return;
+      if (rep.playing) {
+        const dt = rep.last ? Math.min(.1, (t - rep.last) / 1000) : 0; rep.rt = Math.min(rep.total, rep.rt + dt * repFactor()); repFrame(rep.rt);
+        if (rep.rt >= rep.total) { rep.playing = false; repBtn(); showRecap() }
+      }
+      rep.last = t; rep.raf = requestAnimationFrame(repTick)
+    }
+    function repFrame(rt) {
+      const P = rep.P; let lo = 0, hi = P.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; P[m].e <= rt ? lo = m : hi = m }
+      const idx = rt >= P[hi].e ? hi : lo, nx = Math.min(idx + 1, P.length - 1), f = nx > idx && P[nx].e > P[idx].e ? Math.min(1, Math.max(0, (rt - P[idx].e) / (P[nx].e - P[idx].e))) : 0;
+      while (rep.shown < idx) { rep.shown++; rep.segs.push(L.polyline([repLL[rep.shown - 1], repLL[rep.shown]], { color: repCol[rep.shown], weight: 6, opacity: .95, interactive: false }).addTo(lmap)) }
+      while (rep.shown > idx) { lmap.removeLayer(rep.segs.pop()); rep.shown-- }
+      const a = repLL[idx], b = repLL[nx]; rep.dot.setLatLng([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]);
+      const d = P[idx].d + (P[nx].d - P[idx].d) * f, a6 = Math.max(0, idx - 6), dd = P[idx].d - P[a6].d, pace = dd > 15 ? (P[idx].e - P[a6].e) / (dd / 1000) : NaN;
+      kmMarks.forEach(k => { const on = lmap.hasLayer(k.m); if (d >= k.d && !on) lmap.addLayer(k.m); else if (d < k.d && on) lmap.removeLayer(k.m) });
+      $('#repRead').textContent = `${(d / 1000).toFixed(2)} km · ${isFinite(pace) ? fmtP(pace) : '--'} /km · ${fmtT(rt)}`;
+      if (!repDrag) $('#repSl').value = Math.round(rt / rep.total * 1000);
+      if (pc) { pc.x = d; paintPace() }
+    }
+    function showRecap() {
+      const r = cur, sp = splits(rep.P).filter(s => !s.part), best = sp.length ? sp.reduce((b, s) => s.sec < b.sec ? s : b) : null;
+      $('#recap').innerHTML = `<b>Run complete</b><div class="rcs"><div><span>${(r.dist / 1000).toFixed(2)}</span>km</div><div><span>${fmtT(r.secs)}</span>time</div><div><span>${fmtP(r.secs / (r.dist / 1000))}</span>/km</div>${best ? `<div><span>${fmtP(best.sec)}</span>best km (#${best.km})</div>` : ''}</div>`;
+      $('#recap').classList.add('on')
+    }
     function posIdx(P, x) { let lo = 0, hi = P.length - 1; if (x <= P[0].d) return { i: 0, f: 0 }; if (x >= P[hi].d) return { i: hi - 1, f: 1 }; while (hi - lo > 1) { const m = (lo + hi) >> 1; P[m].d <= x ? lo = m : hi = m } const sp = P[hi].d - P[lo].d; return { i: lo, f: sp > 0 ? (x - P[lo].d) / sp : 0 } }
     function posAt(P, x) { const q = posIdx(P, x), a = P[q.i], b = P[Math.min(q.i + 1, P.length - 1)]; return { la: a.la + (b.la - a.la) * q.f, lo: a.lo + (b.lo - a.lo) * q.f } }
     const kmStepFor = P => P[P.length - 1].d > 15000 ? 5 : 1;
@@ -1485,18 +1623,19 @@
     let lmap = null;
     function showMap(P) {
       const ov = $('#ov');
-      if (!window.L) { $('#lmap').style.display = 'none'; $('#map').style.display = 'block'; ov.style.display = 'none'; drawMap(P); return }
+      if (!window.L) { $('#lmap').style.display = 'none'; $('#map').style.display = 'block'; ov.style.display = 'none'; $('#repOpen').style.display = 'none'; drawMap(P); return }
       $('#map').style.display = 'none'; $('#lmap').style.display = 'block'; ov.style.display = 'flex';
       pcDot = null; if (lmap) { lmap.remove(); lmap = null }
       lmap = L.map('lmap');
       const tl = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(lmap);
       const done = () => { ov.style.display = 'none' }; tl.on('load', done); setTimeout(done, 6000);
       const col = paceColors(P), ll = P.map(p => [p.la, p.lo]);
-      for (let i = 1; i < P.length; i++)L.polyline([ll[i - 1], ll[i]], { color: col[i], weight: 6, opacity: .95 }).addTo(lmap);
+      repReset(); routeLayer = L.layerGroup().addTo(lmap); repLL = ll; repCol = col; kmMarks = [];
+      for (let i = 1; i < P.length; i++)L.polyline([ll[i - 1], ll[i]], { color: col[i], weight: 6, opacity: .95 }).addTo(routeLayer);
       const dot = (p, c) => L.circleMarker(p, { radius: 8, color: '#fff', weight: 3, fillColor: c, fillOpacity: 1 }).addTo(lmap);
       dot(ll[0], '#1D6FD6'); dot(ll[ll.length - 1], '#10202B');
       const ks = kmStepFor(P), tot = P[P.length - 1].d;
-      for (let k = ks; k * 1000 < tot - 150; k += ks) { const q = posAt(P, k * 1000); L.marker([q.la, q.lo], { icon: L.divIcon({ className: 'kmk', html: '<span>' + k + '</span>', iconSize: [22, 22], iconAnchor: [11, 11] }), interactive: false, keyboard: false }).addTo(lmap) }
+      for (let k = ks; k * 1000 < tot - 150; k += ks) { const q = posAt(P, k * 1000); kmMarks.push({ d: k * 1000, m: L.marker([q.la, q.lo], { icon: L.divIcon({ className: 'kmk', html: '<span>' + k + '</span>', iconSize: [22, 22], iconAnchor: [11, 11] }), interactive: false, keyboard: false }).addTo(lmap) }) }
       lmap.fitBounds(L.latLngBounds(ll), { padding: [30, 30] })
     }
 
@@ -1834,7 +1973,7 @@
       const n = new Date(), dow = (n.getDay() + 6) % 7, out = [];
       for (let k = cnt - 1; k >= 0; k--) {
         const s = new Date(n.getFullYear(), n.getMonth(), n.getDate() - dow - 7 * k), e = new Date(n.getFullYear(), n.getMonth(), n.getDate() - dow - 7 * k + 7),
-          rs = a.filter(r => r.date >= s.getTime() && r.date < e.getTime());
+        rs = a.filter(r => r.date >= s.getTime() && r.date < e.getTime());
         out.push({ lab: s.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }), dist: rs.reduce((t, r) => t + r.dist, 0), secs: rs.reduce((t, r) => t + r.secs, 0), n: rs.length })
       }
       return out
@@ -2171,6 +2310,24 @@
       cv.addEventListener('pointermove', e => { if (down) at(e) });
       ['pointerup', 'pointercancel'].forEach(t => cv.addEventListener(t, () => { down = false }))
     }
+
+
+    /* ---------- route replay controls ---------- */
+    $('#repOpen').onclick = startReplay;
+    $('#repX').onclick = stopReplay;
+    $('#repPP').onclick = () => {
+      if (!rep) return;
+      if (rep.playing) rep.playing = false;
+      else { if (rep.rt >= rep.total) { rep.rt = 0; $('#recap').classList.remove('on') } rep.playing = true }
+      repBtn()
+    };
+    {
+      const sl = $('#repSl');
+      sl.addEventListener('pointerdown', () => { repDrag = true });
+      ['pointerup', 'pointercancel', 'change'].forEach(t => sl.addEventListener(t, () => { repDrag = false }));
+      sl.oninput = () => { if (!rep) return; rep.rt = sl.value / 1000 * rep.total; $('#recap').classList.remove('on'); repFrame(rep.rt); repBtn() }
+    }
+    $('#recap').onclick = () => $('#recap').classList.remove('on');
 
     syncSetup();
     buttons(); ui(); checkRecover();
