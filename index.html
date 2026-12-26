@@ -731,7 +731,22 @@
     }
 
     #pchart {
-      height: 180px
+      height: 180px;
+      touch-action: pan-y
+    }
+
+    .kmk span {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #fff;
+      border: 2px solid #10202B;
+      color: #10202B;
+      font: 700 11px/1 sans-serif;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, .35)
     }
 
     summary {
@@ -1121,6 +1136,10 @@
     <section id="goals">
       <h1>Goals</h1>
       <div class="card" id="goalCard"></div>
+      <div class="card" style="margin-top:10px">
+        <div class="frow" style="grid-template-columns:1fr;margin-top:0"><label>Body weight (kg), used only for calorie
+            estimates<input class="in" id="wtIn" inputmode="decimal" placeholder="e.g. 65"></label></div>
+      </div>
       <h2>Training plan</h2>
       <div id="planCard"></div>
       <h2>Achievements</h2>
@@ -1164,6 +1183,7 @@
       </details>
       <details open>
         <summary>Pace</summary><canvas id="pchart"></canvas>
+        <p class="small" id="pcRead" style="margin-top:6px"></p>
       </details>
       <details open>
         <summary>Splits per km</summary>
@@ -1235,13 +1255,19 @@
     }
 
     /* ---------- tabs ---------- */
-    function show(v) {
+    let curView = 'rec';
+    function show(v, pop) {
+      if (!pop) { // opening a run, or leaving Record for another tab, adds a history entry so Back returns here
+        const push = (v === 'det' && curView !== 'det') || (v !== 'rec' && v !== 'det' && curView === 'rec');
+        try { (push ? history.pushState : history.replaceState).call(history, { v }, '') } catch (e) { }
+      }
+      curView = v;
       document.querySelectorAll('section').forEach(s => s.classList.toggle('on', s.id === v));
       document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.dataset.v === (v === 'det' ? 'hist' : v)));
       if (v === 'hist') renderList(); if (v === 'goals') renderGoals(); if (v === 'rec') renderRec(); window.scrollTo(0, 0); syncPre()
     }
     document.querySelectorAll('.tab').forEach(t => t.onclick = () => show(t.dataset.v));
-    $('#back').onclick = () => show('hist');
+    $('#back').onclick = () => { if (history.state && history.state.v === 'det') history.back(); else show('hist') };
 
     /* ---------- recording ---------- */
     let st = 'idle', watch = null, lock = null, tick = null, run = null, startT = 0, paused = 0, pauseAt = 0, newSeg = true, lastAcc = null;
@@ -1283,6 +1309,7 @@
       if (!('geolocation' in navigator)) { $('#status').textContent = 'This browser has no location support.'; return }
       run = { pts: [], dist: 0, spoken: 0, dg: opts.dgoal || 0, ps: opts.pend || null }; ivIdx = -1; startT = Date.now(); paused = 0; newSeg = true; auto = false; lastMove = Date.now(); st = 'running';
       if (opts.mode === 'iv') { const ph = buildProg(); if (ph.length) run.iv = { R: opts.iv.rounds, lw: opts.iv.lw, lr: opts.iv.lr, ph } }
+      try { history.pushState({ v: 'run' }, '') } catch (e) { }
       watch = navigator.geolocation.watchPosition(onPos, onErr, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
       tick = setInterval(ui, 500); getLock(); buttons(); armLock();
       $('#status').textContent = 'Waiting for GPS. Allow location access if asked.'
@@ -1372,21 +1399,56 @@
       } else L.push(['Short run', 'Run at least 2 km for split insights.', 'n']);
       return L
     }
+    let pc = null, pcDot = null;
+    function posIdx(P, x) { let lo = 0, hi = P.length - 1; if (x <= P[0].d) return { i: 0, f: 0 }; if (x >= P[hi].d) return { i: hi - 1, f: 1 }; while (hi - lo > 1) { const m = (lo + hi) >> 1; P[m].d <= x ? lo = m : hi = m } const sp = P[hi].d - P[lo].d; return { i: lo, f: sp > 0 ? (x - P[lo].d) / sp : 0 } }
+    function posAt(P, x) { const q = posIdx(P, x), a = P[q.i], b = P[Math.min(q.i + 1, P.length - 1)]; return { la: a.la + (b.la - a.la) * q.f, lo: a.lo + (b.lo - a.lo) * q.f } }
+    const kmStepFor = P => P[P.length - 1].d > 15000 ? 5 : 1;
+    function nearestPt(pts, x) { let lo = 0, hi = pts.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; pts[m][0] <= x ? lo = m : hi = m } return Math.abs(pts[lo][0] - x) <= Math.abs(pts[hi][0] - x) ? pts[lo] : pts[hi] }
     function drawPace(P, avg) {
-      const cv = $('#pchart'), dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight; if (!W || P.length < 4) return;
-      cv.width = W * dpr; cv.height = H * dpr; const g = cv.getContext('2d'); g.scale(dpr, dpr);
-      const cs = getComputedStyle(document.documentElement), mute = cs.getPropertyValue('--mute').trim() || '#888', go = cs.getPropertyValue('--go').trim() || '#0a7', line = cs.getPropertyValue('--line').trim() || '#ddd';
+      const cv = $('#pchart'), dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight; pc = null; $('#pcRead').textContent = '';
+      if (pcDot && lmap) lmap.removeLayer(pcDot); pcDot = null;
+      if (!W || P.length < 4) return;
       const pts = []; for (let i = 1; i < P.length; i++) { const a = Math.max(0, i - 6), dd = P[i].d - P[a].d; if (dd > 15) { const p = (P[i].e - P[a].e) / (dd / 1000); if (p > 150 && p < 900) pts.push([P[i].d, p]) } }
       if (pts.length < 3) return;
+      cv.width = W * dpr; cv.height = H * dpr;
+      const cs = getComputedStyle(document.documentElement), c = k => cs.getPropertyValue(k).trim();
       const ys = pts.map(p => p[1]).sort((a, b) => a - b), lo = ys[Math.floor(ys.length * .03)], hi = ys[Math.floor(ys.length * .97)], pad = (hi - lo) * .2 || 10, min = lo - pad, rng = hi - lo + 2 * pad;
       const total = P[P.length - 1].d, pl = 44, pr = 8, pt = 8, pb = 22, X = d => pl + d / total * (W - pl - pr), Y = p => pt + (Math.min(Math.max(p, min), min + rng) - min) / rng * (H - pt - pb);
+      pc = { P, pts, avg, W, H, dpr, lo, hi, pl, pr, pt, pb, X, Y, total, x: null, mute: c('--mute') || '#888', go: c('--go') || '#0a7', line: c('--line') || '#ddd', ink: c('--ink') || '#000' };
+      paintPace(); $('#pcRead').textContent = 'Drag across the chart to see your pace at any point.'
+    }
+    function paintPace() {
+      if (!pc) return;
+      const { W, H, dpr, pts, avg, lo, hi, pl, pr, pt, pb, X, Y, total, mute, go, line, ink } = pc, g = $('#pchart').getContext('2d');
+      g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H); g.setLineDash([]);
       g.font = '12px sans-serif'; g.fillStyle = mute; g.strokeStyle = line; g.lineWidth = 1; g.textAlign = 'right';
       [lo, (lo + hi) / 2, hi].forEach(p => { g.beginPath(); g.moveTo(pl, Y(p)); g.lineTo(W - pr, Y(p)); g.stroke(); g.fillText(fmtP(p), pl - 6, Y(p) + 4) });
       g.textAlign = 'center'; for (let k = 1; k * 1000 < total; k++)g.fillText(k + '', X(k * 1000), H - 6);
       g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(X(p[0]), Y(p[1])) : g.moveTo(X(p[0]), Y(p[1])));
       g.strokeStyle = go; g.lineWidth = 3; g.lineJoin = 'round'; g.stroke();
       g.lineTo(X(pts[pts.length - 1][0]), H - pb); g.lineTo(X(pts[0][0]), H - pb); g.closePath(); g.globalAlpha = .15; g.fillStyle = go; g.fill(); g.globalAlpha = 1;
-      g.setLineDash([6, 5]); g.strokeStyle = mute; g.lineWidth = 1.5; g.beginPath(); g.moveTo(pl, Y(avg)); g.lineTo(W - pr, Y(avg)); g.stroke(); g.setLineDash([])
+      g.setLineDash([6, 5]); g.strokeStyle = mute; g.lineWidth = 1.5; g.beginPath(); g.moveTo(pl, Y(avg)); g.lineTo(W - pr, Y(avg)); g.stroke(); g.setLineDash([]);
+      if (pc.x != null) {
+        const q = nearestPt(pts, pc.x), mx = X(pc.x);
+        g.strokeStyle = ink; g.globalAlpha = .6; g.lineWidth = 1.5; g.beginPath(); g.moveTo(mx, pt); g.lineTo(mx, H - pb); g.stroke(); g.globalAlpha = 1;
+        g.fillStyle = '#fff'; g.beginPath(); g.arc(mx, Y(q[1]), 7, 0, 7); g.fill(); g.fillStyle = go; g.beginPath(); g.arc(mx, Y(q[1]), 4.5, 0, 7); g.fill()
+      }
+    }
+    function setPace(x) {
+      if (!pc) return; pc.x = x; paintPace();
+      const q = nearestPt(pc.pts, x);
+      $('#pcRead').textContent = `${(x / 1000).toFixed(2)} km · ${fmtP(q[1])} /km · ${fmtT(eAt(pc.P, x))} elapsed`;
+      if (window.L && lmap) { const p = posAt(pc.P, x); if (!pcDot) pcDot = L.circleMarker([p.la, p.lo], { radius: 9, color: '#fff', weight: 3, fillColor: '#FF6A3D', fillOpacity: 1, interactive: false }).addTo(lmap); else pcDot.setLatLng([p.la, p.lo]) }
+    }
+    // rough energy estimate from the ACSM walking/running equations, using moving time only
+    function calories(P, kg) {
+      let kcal = 0;
+      for (let i = 1; i < P.length; i++) {
+        const dt = P[i].e - P[i - 1].e; if (dt <= 0 || dt > 30) continue;
+        const a = Math.max(0, i - 4), de = P[i].e - P[a].e, dd = P[i].d - P[a].d, S = de > 0 ? dd / de * 60 : 0;
+        kcal += (3.5 + (S < 100 ? .1 : .2) * S) * kg * 5 / 1000 * dt / 60
+      }
+      return Math.round(kcal)
     }
 
     /* ---------- map ---------- */
@@ -1395,7 +1457,7 @@
       const v = pace.filter(x => x).sort((a, b) => a - b), lo = v[Math.floor(v.length * .1)] || 300, hi = v[Math.floor(v.length * .9)] || 360;
       return pace.map(p => { const t = p == null ? .5 : Math.min(1, Math.max(0, (p - lo) / Math.max(hi - lo, 1))); return `hsl(${140 - 140 * t} 72% 44%)` })
     }
-    function drawRoute(g, P, bx, by, bw, bh, lw, outline, solid) {
+    function drawRoute(g, P, bx, by, bw, bh, lw, outline, solid, kmStep) {
       const lat0 = P.reduce((a, p) => a + p.la, 0) / P.length, kx = Math.cos(lat0 * Math.PI / 180);
       const xs = P.map(p => p.lo * kx), ys = P.map(p => -p.la);
       const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
@@ -1406,18 +1468,26 @@
       const col = solid ? null : paceColors(P); g.lineWidth = lw;
       for (let i = 1; i < P.length; i++) { g.strokeStyle = col ? col[i] : solid; g.beginPath(); g.moveTo(X(i - 1), Y(i - 1)); g.lineTo(X(i), Y(i)); g.stroke() }
       const dot = (i, c) => { g.fillStyle = '#fff'; g.beginPath(); g.arc(X(i), Y(i), lw * 1.5, 0, 7); g.fill(); g.fillStyle = c; g.beginPath(); g.arc(X(i), Y(i), lw * 1.05, 0, 7); g.fill() };
-      dot(0, '#1D6FD6'); dot(P.length - 1, '#10202B')
+      dot(0, '#1D6FD6'); dot(P.length - 1, '#10202B');
+      if (kmStep) {
+        const tot = P[P.length - 1].d; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '700 11px sans-serif';
+        for (let k = kmStep; k * 1000 < tot - 150; k += kmStep) {
+          const q = posIdx(P, k * 1000), j = Math.min(q.i + 1, P.length - 1), x = X(q.i) + (X(j) - X(q.i)) * q.f, y = Y(q.i) + (Y(j) - Y(q.i)) * q.f;
+          g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y, 9, 0, 7); g.fill(); g.strokeStyle = '#10202B'; g.lineWidth = 1.5; g.stroke(); g.fillStyle = '#10202B'; g.fillText(String(k), x, y + .5)
+        }
+        g.textBaseline = 'alphabetic'
+      }
     }
     function drawMap(P) { // plain canvas fallback when Leaflet can't load
       const cv = $('#map'), dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight; cv.width = W * dpr; cv.height = H * dpr;
-      const g = cv.getContext('2d'); g.scale(dpr, dpr); drawRoute(g, P, 28, 28, W - 56, H - 56, 5, false)
+      const g = cv.getContext('2d'); g.scale(dpr, dpr); drawRoute(g, P, 28, 28, W - 56, H - 56, 5, false, null, kmStepFor(P))
     }
     let lmap = null;
     function showMap(P) {
       const ov = $('#ov');
       if (!window.L) { $('#lmap').style.display = 'none'; $('#map').style.display = 'block'; ov.style.display = 'none'; drawMap(P); return }
       $('#map').style.display = 'none'; $('#lmap').style.display = 'block'; ov.style.display = 'flex';
-      if (lmap) { lmap.remove(); lmap = null }
+      pcDot = null; if (lmap) { lmap.remove(); lmap = null }
       lmap = L.map('lmap');
       const tl = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(lmap);
       const done = () => { ov.style.display = 'none' }; tl.on('load', done); setTimeout(done, 6000);
@@ -1425,6 +1495,8 @@
       for (let i = 1; i < P.length; i++)L.polyline([ll[i - 1], ll[i]], { color: col[i], weight: 6, opacity: .95 }).addTo(lmap);
       const dot = (p, c) => L.circleMarker(p, { radius: 8, color: '#fff', weight: 3, fillColor: c, fillOpacity: 1 }).addTo(lmap);
       dot(ll[0], '#1D6FD6'); dot(ll[ll.length - 1], '#10202B');
+      const ks = kmStepFor(P), tot = P[P.length - 1].d;
+      for (let k = ks; k * 1000 < tot - 150; k += ks) { const q = posAt(P, k * 1000); L.marker([q.la, q.lo], { icon: L.divIcon({ className: 'kmk', html: '<span>' + k + '</span>', iconSize: [22, 22], iconAnchor: [11, 11] }), interactive: false, keyboard: false }).addTo(lmap) }
       lmap.fitBounds(L.latLngBounds(ll), { padding: [30, 30] })
     }
 
@@ -1460,8 +1532,8 @@
     const TABS = [['Format', ['fmt', 'theme']], ['Layout', ['layout', 'rc']], ['Details', ['show', 'cap']]];
     function tab(i) { [...$('#shTabs').children].forEach((x, j) => x.classList.toggle('on', i === j)); Object.values(GR).forEach(d => d.style.display = 'none'); TABS[i][1].forEach(k => GR[k].style.display = 'block') }
     TABS.forEach(([t], i) => { const bt = document.createElement('button'); bt.textContent = t; bt.onclick = () => tab(i); $('#shTabs').appendChild(bt) }); tab(0);
-    $('#openShare').onclick = () => { $('#sheet').style.display = 'flex'; drawShare() };
-    $('#shDone').onclick = () => { $('#sheet').style.display = 'none' };
+    $('#openShare').onclick = () => { try { history.pushState({ v: 'sheet' }, '') } catch (e) { } $('#sheet').style.display = 'flex'; drawShare() };
+    $('#shDone').onclick = () => { if (history.state && history.state.v === 'sheet') history.back(); else $('#sheet').style.display = 'none' };
     function fitPreview() {
       const cv = $('#share'), pv = $('#pv'), w = pv.clientWidth - 32, h = pv.clientHeight - 8;
       if (w <= 0 || h <= 0 || !cv.width) return; const sc = Math.min(w / cv.width, h / cv.height); cv.style.width = cv.width * sc + 'px'; cv.style.height = cv.height * sc + 'px'
@@ -1615,6 +1687,7 @@
     }
     function recResume() {
       const a = getActive(); if (!a) return;
+      try { history.pushState({ v: 'run' }, '') } catch (e) { }
       run = a.run; ivIdx = -1; auto = false; lastMove = Date.now(); startT = a.startT; paused = a.paused; pauseAt = a.pauseAt; st = a.st; newSeg = false;
       const gap = (Date.now() - a.savedAt) / 1000; if (a.st === 'running' && gap > 8) run.gaps = (run.gaps || 0) + gap;
       $('#recover').style.display = 'none';
@@ -1710,6 +1783,8 @@
           X.push([`Intervals: ${S.length} of ${r.iv.R} ${(r.iv.lw || 'work').toLowerCase()} blocks`, `Average ${fmtP(ps.reduce((a, b) => a + b) / ps.length)}/km, fastest in round ${S[fi].r}. The last block was ${Math.round(Math.abs(l - f))} s/km ${l < f ? 'faster' : 'slower'} than the first.`, l <= f + 3 ? 'g' : 'w'])
         }
       }
+      if (opts.weight) X.push([`About ${calories(P, opts.weight)} kcal`, `Estimated energy burned at ${opts.weight} kg. A rough estimate: hills, your build and your fitness can shift it quite a bit.`, 'n']);
+      else X.push(['Calories', 'Add your body weight in the Goals tab to see an energy estimate for each run.', 'n']);
       return X
     }
     function compare(oid) {
@@ -1759,7 +1834,7 @@
       const n = new Date(), dow = (n.getDay() + 6) % 7, out = [];
       for (let k = cnt - 1; k >= 0; k--) {
         const s = new Date(n.getFullYear(), n.getMonth(), n.getDate() - dow - 7 * k), e = new Date(n.getFullYear(), n.getMonth(), n.getDate() - dow - 7 * k + 7),
-        rs = a.filter(r => r.date >= s.getTime() && r.date < e.getTime());
+          rs = a.filter(r => r.date >= s.getTime() && r.date < e.getTime());
         out.push({ lab: s.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }), dist: rs.reduce((t, r) => t + r.dist, 0), secs: rs.reduce((t, r) => t + r.secs, 0), n: rs.length })
       }
       return out
@@ -2070,6 +2145,32 @@
       try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); AC.resume() } catch (e) { }
       try { speechSynthesis.cancel() } catch (e) { } beep(880, .25); setTimeout(() => say('2 kilometres. Time 11 minutes 40 seconds. Last kilometre 5 minutes 50 seconds.'), 400)
     };
+
+
+    /* ---------- phone Back button / back gesture ---------- */
+    try { history.replaceState({ v: 'rec' }, '') } catch (e) { }
+    window.addEventListener('popstate', e => {
+      if ($('#sheet').style.display === 'flex') { $('#sheet').style.display = 'none'; return }
+      if (st !== 'idle' || $('#cd').style.display === 'flex') {
+        try { history.pushState({ v: 'run' }, '') } catch (x) { }
+        toast('Back is off during a run. Hold Finish to end it.'); return
+      }
+      let v = (e.state && e.state.v) || 'rec';
+      if (v === 'sheet') v = 'det'; else if (v === 'run') v = 'rec';
+      show(v, true)
+    });
+
+
+    /* ---------- body weight + draggable pace chart ---------- */
+    $('#wtIn').value = opts.weight || '';
+    $('#wtIn').onchange = e => { opts.weight = Math.max(0, Math.min(300, +e.target.value || 0)); saveOpts(); e.target.value = opts.weight || '' };
+    {
+      const cv = $('#pchart'); let down = false;
+      const at = e => { if (!pc) return; const r = cv.getBoundingClientRect(); setPace(Math.min(pc.total, Math.max(0, (e.clientX - r.left - pc.pl) / (pc.W - pc.pl - pc.pr) * pc.total))) };
+      cv.addEventListener('pointerdown', e => { down = true; try { cv.setPointerCapture(e.pointerId) } catch (x) { } at(e) });
+      cv.addEventListener('pointermove', e => { if (down) at(e) });
+      ['pointerup', 'pointercancel'].forEach(t => cv.addEventListener(t, () => { down = false }))
+    }
 
     syncSetup();
     buttons(); ui(); checkRecover();
