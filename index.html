@@ -10,8 +10,8 @@
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="Run Log">
-  <title>Run Log</title>
+  <meta name="apple-mobile-web-app-title" content="Wayline">
+  <title>Wayline</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link
     href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700&family=Barlow:wght@400;600&display=swap"
@@ -735,6 +735,141 @@
       touch-action: pan-y
     }
 
+    .repbtn {
+      position: absolute;
+      left: 28px;
+      bottom: 12px;
+      z-index: 800;
+      width: auto;
+      flex: none;
+      min-height: 44px;
+      padding: 10px 16px;
+      font-size: 15px;
+      border-radius: 99px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, .3)
+    }
+
+    .repctl {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      margin-top: 10px
+    }
+
+    .repctl button {
+      flex: none;
+      width: auto;
+      min-height: 44px;
+      padding: 8px 14px;
+      font-size: 15px
+    }
+
+    .repctl input {
+      flex: 1;
+      min-width: 0
+    }
+
+    .repctl select {
+      width: auto;
+      flex: none;
+      padding: 8px
+    }
+
+    #recap {
+      position: absolute;
+      left: 28px;
+      right: 28px;
+      bottom: 12px;
+      z-index: 800;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 8px 14px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .5s
+    }
+
+    #recap.on {
+      opacity: 1;
+      pointer-events: auto
+    }
+
+    #recap b {
+      font: 700 15px var(--txt)
+    }
+
+    .rcs {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px
+    }
+
+    .rcs div {
+      text-align: center;
+      font-size: 12px;
+      color: var(--mute)
+    }
+
+    .rcs span {
+      display: block;
+      font: 700 26px var(--num);
+      color: var(--ink)
+    }
+
+    #dimmer {
+      position: fixed;
+      inset: 0;
+      z-index: 3000;
+      pointer-events: none;
+      background: #000;
+      opacity: 0
+    }
+
+    body.dim {
+      --bg: #000;
+      --card: #090C0F;
+      --ink: #C4CCD2;
+      --mute: #66727B;
+      --line: #171D22;
+      --go: #1F8F6B;
+      --stop: #B64A41
+    }
+
+    @media (prefers-color-scheme: dark) {
+
+      :root:not([data-theme]) button.go,
+      :root:not([data-theme]) #startBtn,
+      :root:not([data-theme]) .pb {
+        color: #10202B
+      }
+    }
+
+    :root[data-theme=dark] button.go,
+    :root[data-theme=dark] #startBtn,
+    :root[data-theme=dark] .pb {
+      color: #10202B
+    }
+
+    body.dim button.go,
+    body.dim #startBtn,
+    body.dim .pb {
+      color: #fff
+    }
+
+    .ivb {
+      color: #10202B
+    }
+
+    .ivb.r,
+    .ivb.wu,
+    .ivb.cd {
+      color: #fff
+    }
+
     .kmk span {
       display: flex;
       align-items: center;
@@ -1049,6 +1184,7 @@
         <div class="gps" id="gps"><i></i><span id="gtxt">Searching for GPS…</span></div>
       </div>
       <div id="pre">
+        <div class="seg" id="actSeg" style="margin:10px 0 0"></div>
         <div class="startwrap"><button id="startBtn" aria-label="Start run">START</button></div>
         <div class="lbl" id="goalLine" style="text-align:center;margin-bottom:10px"></div>
         <div class="card" id="planBox" style="display:none;margin-bottom:12px"></div>
@@ -1083,13 +1219,16 @@
         <div class="card sw">
           <label><input type="checkbox" id="oAuto"> Auto-pause when I stop</label>
           <label><input type="checkbox" id="oVoice"> Spoken update every km</label>
-          <details id="vdet">
+          <label style="display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px">Dim screen during runs
+        <select id="dimSel" style="width:auto"><option value="off">Off</option><option value="light">Light</option><option value="strong">Strong</option></select></label>
+      <details id="vdet">
             <summary style="margin:6px 0">Voice and volume</summary>
             <div class="frow" style="grid-template-columns:1fr">
               <label>Voice<select id="vSel"></select></label>
               <label>Volume<input type="range" id="vVol" min="0.2" max="1" step="0.1"></label>
               <label>Speed<input type="range" id="vRate" min="0.7" max="1.4" step="0.1"></label>
             </div>
+            <label><input type="checkbox" id="vDuck"> Lower music while speaking <span class="lbl" id="vDuckNote"></span></label>
             <button class="ghost" id="vTest" style="margin:8px 0;min-height:44px;font-size:15px">Test voice and
               beep</button>
           </details>
@@ -1106,10 +1245,10 @@
         <div class="lbl">Distance (km)</div>
         <div class="hero" id="dist">0.00</div>
         <div class="row2">
-          <div class="card"><span class="lbl">Pace /km</span><b id="pace">--</b></div>
+          <div class="card"><span class="lbl" id="paceLbl">Pace /km</span><b id="pace">--</b></div>
           <div class="card"><span class="lbl">Time</span><b id="time">0:00</b></div>
         </div>
-        <div class="lbl" style="margin-top:12px">Average pace <span id="avg">--</span> /km</div>
+        <div class="lbl" id="avgLine" style="margin-top:12px">Average pace <span id="avg">--</span> /km</div>
         <div id="tgt" class="tgt" style="display:none"></div>
       </div>
       <div id="recover" class="card" style="display:none;margin-top:20px">
@@ -1137,8 +1276,7 @@
       <h1>Goals</h1>
       <div class="card" id="goalCard"></div>
       <div class="card" style="margin-top:10px">
-        <div class="frow" style="grid-template-columns:1fr;margin-top:0"><label>Body weight (kg), used only for calorie
-            estimates<input class="in" id="wtIn" inputmode="decimal" placeholder="e.g. 65"></label></div>
+        <div class="frow" style="grid-template-columns:1fr;margin-top:0"><label>Body weight (kg), used only for calorie estimates<input class="in" id="wtIn" inputmode="decimal" placeholder="e.g. 65"></label></div>
       </div>
       <h2>Training plan</h2>
       <div id="planCard"></div>
@@ -1159,6 +1297,17 @@
       <div class="mapwrap">
         <div id="lmap"></div><canvas id="map" style="display:none"></canvas>
         <div class="ov" id="ov">Building your map…</div>
+        <button class="go repbtn" id="repOpen" style="display:none"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1l10 6-10 6z" fill="currentColor" /></svg>Replay run</button>
+        <div id="recap"></div>
+      </div>
+      <div id="repBar" style="display:none">
+        <div class="repctl">
+          <button class="go" id="repPP">Pause</button>
+          <input type="range" id="repSl" min="0" max="1000" value="0" aria-label="Replay position">
+          <select id="repSpd" aria-label="Replay speed"><option value="auto">Auto</option><option value="10">10×</option><option value="30">30×</option><option value="60">60×</option></select>
+          <button class="ghost" id="repX" aria-label="Close replay">✕</button>
+        </div>
+        <div class="lbl" id="repRead" style="text-align:center;margin-top:6px"></div>
       </div>
       <div class="legend"><span>Fast</span><i></i><span>Slow</span></div>
       <div class="lbl" id="dtitle" style="margin-top:14px"></div>
@@ -1182,8 +1331,7 @@
         <div id="zones"></div>
       </details>
       <details open>
-        <summary>Pace</summary><canvas id="pchart"></canvas>
-        <p class="small" id="pcRead" style="margin-top:6px"></p>
+        <summary id="pcSum">Pace</summary><canvas id="pchart"></canvas><p class="small" id="pcRead" style="margin-top:6px"></p>
       </details>
       <details open>
         <summary>Splits per km</summary>
@@ -1214,10 +1362,11 @@
     <div class="lbl" id="lph" style="font-size:24px;margin-top:6px"></div>
     <div class="lk">
       <div><span class="lbl">km</span><b id="ld">0.00</b></div>
-      <div><span class="lbl">pace /km</span><b id="lp">--</b></div>
+      <div><span class="lbl" id="lpl">pace /km</span><b id="lp">--</b></div>
     </div>
     <div class="btns" id="ub"></div>
   </div>
+  <div id="dimmer"></div>
   <div id="cd">
     <div id="cdn">3</div>
     <div class="lbl">Tap to cancel</div>
@@ -1248,7 +1397,14 @@
     const save = a => { try { localStorage.setItem(KEY, JSON.stringify(a)) } catch (e) { alert('Could not save: storage is full or blocked.') } };
     const pad = n => String(n).padStart(2, '0');
     function fmtT(s) { s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return h ? `${h}:${pad(m)}:${pad(s % 60)}` : `${m}:${pad(s % 60)}` }
-    function fmtP(p) { return (!isFinite(p) || p <= 0 || p > 3600) ? '--' : `${Math.floor(p / 60)}:${pad(Math.round(p % 60) === 60 ? 0 : Math.round(p % 60))}` }
+    const actOf = r => r.act || 'run', isRun = r => actOf(r) === 'run', isRideR = r => actOf(r) === 'ride', foot = a => a.filter(r => actOf(r) !== 'ride');
+    const cap = x => x[0].toUpperCase() + x.slice(1);
+    let RIDE = false; // true while a ride is on screen, so pace shows as km/h
+    const U = () => RIDE ? ' km/h' : '/km', UNIT = () => RIDE ? 'km/h' : '/km';
+    const spdOf = p => (!isFinite(p) || p <= 0) ? '--' : (3600 / p).toFixed(1);
+    const showP = (p, ride) => ride ? spdOf(p) : fmtPace(p);
+    function fmtP(p) { return RIDE ? spdOf(p) : fmtPace(p) }
+    function fmtPace(p) { return (!isFinite(p) || p <= 0 || p > 3600) ? '--' : `${Math.floor(p / 60)}:${pad(Math.round(p % 60) === 60 ? 0 : Math.round(p % 60))}` }
     function hav(a, b) {
       const R = 6371000, r = Math.PI / 180, dl = (b.la - a.la) * r, dn = (b.lo - a.lo) * r;
       const x = Math.sin(dl / 2) ** 2 + Math.cos(a.la * r) * Math.cos(b.la * r) * Math.sin(dn / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(x))
@@ -1261,7 +1417,7 @@
         const push = (v === 'det' && curView !== 'det') || (v !== 'rec' && v !== 'det' && curView === 'rec');
         try { (push ? history.pushState : history.replaceState).call(history, { v }, '') } catch (e) { }
       }
-      curView = v;
+      curView = v; if (v !== 'det') { RIDE = false; stopReplay() }
       document.querySelectorAll('section').forEach(s => s.classList.toggle('on', s.id === v));
       document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.dataset.v === (v === 'det' ? 'hist' : v)));
       if (v === 'hist') renderList(); if (v === 'goals') renderGoals(); if (v === 'rec') renderRec(); window.scrollTo(0, 0); syncPre()
@@ -1276,7 +1432,8 @@
     function view() {
       const idle = st === 'idle', rec = $('#recover').style.display === 'block';
       $('#pre').style.display = idle && !rec ? 'block' : 'none'; $('#live').style.display = idle ? 'none' : 'block';
-      document.body.classList.toggle('paused', st === 'paused')
+      document.body.classList.toggle('paused', st === 'paused'); actLabels();
+      const dm = st !== 'idle' ? (opts.dim || 'light') : 'off'; document.body.classList.toggle('dim', dm !== 'off'); $('#dimmer').style.opacity = dm === 'light' ? .3 : dm === 'strong' ? .55 : 0
     }
     function buttons() {
       const b = $('#btns'); b.innerHTML = '';
@@ -1307,7 +1464,7 @@
 
     function start() {
       if (!('geolocation' in navigator)) { $('#status').textContent = 'This browser has no location support.'; return }
-      run = { pts: [], dist: 0, spoken: 0, dg: opts.dgoal || 0, ps: opts.pend || null }; ivIdx = -1; startT = Date.now(); paused = 0; newSeg = true; auto = false; lastMove = Date.now(); st = 'running';
+      run = { pts: [], dist: 0, spoken: 0, act: opts.act || 'run', dg: opts.dgoal || 0, ps: opts.pend || null }; ivIdx = -1; startT = Date.now(); paused = 0; newSeg = true; auto = false; lastMove = Date.now(); st = 'running';
       if (opts.mode === 'iv') { const ph = buildProg(); if (ph.length) run.iv = { R: opts.iv.rounds, lw: opts.iv.lw, lr: opts.iv.lr, ph } }
       try { history.pushState({ v: 'run' }, '') } catch (e) { }
       watch = navigator.geolocation.watchPosition(onPos, onErr, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
@@ -1339,7 +1496,7 @@
       if (last && !newSeg) {
         const d = hav(last, pt), dt = (pt.t - last.t) / 1000;
         if (d < 3) return;                    // GPS jitter while standing still
-        if (dt > 0 && d / dt > 10) return;          // impossible jump (over 36 km/h)
+        if (dt > 0 && d / dt > (run.act === 'ride' ? 25 : 10)) return;          // impossible jump (over 36 km/h)
         run.dist += d; pt.d = run.dist; if (dt > 0 && d / dt >= .7) lastMove = Date.now()
       }
       newSeg = false; run.pts.push(pt);
@@ -1356,8 +1513,9 @@
     function ui() {
       const e = elapsed(), d = run ? run.dist : 0;
       $('#time').textContent = fmtT(e); $('#dist').textContent = (d / 1000).toFixed(2);
-      $('#pace').textContent = st === 'running' ? fmtP(curPace()) : '--';
-      $('#avg').textContent = d > 50 ? fmtP(e / (d / 1000)) : '--';
+      const ride = (run ? run.act : opts.act) === 'ride';
+      $('#pace').textContent = st === 'running' ? showP(curPace(), ride) : '--';
+      $('#avg').textContent = d > 50 ? showP(e / (d / 1000), ride) : '--';
       $('#lt').textContent = $('#time').textContent; $('#ld').textContent = $('#dist').textContent; $('#lp').textContent = $('#pace').textContent;
       $('#ls').textContent = st === 'paused' ? 'Paused' : 'Screen locked';
       gpsUI(); ivTick(); paceTick();
@@ -1379,27 +1537,71 @@
     }
     function analyse(r, sp) {
       const L = [], avg = r.secs / (r.dist / 1000), full = sp.filter(s => !s.part);
-      L.push([`Average ${fmtP(avg)}/km`, `${(r.dist / 1000).toFixed(2)} km in ${fmtT(r.secs)}.`, 'n']);
+      L.push([`Average ${fmtP(avg)}${U()}`, `${(r.dist / 1000).toFixed(2)} km in ${fmtT(r.secs)}.`, 'n']);
       if (r.gap > 8) L.push(['GPS gap', `About ${r.gap} s was recorded while the app was in the background. That stretch is a straight-line estimate, so distance near it may be slightly low.`, 'w']);
       if (full.length >= 2) {
         const pc = full.map(s => s.sec), mean = pc.reduce((a, b) => a + b) / pc.length, sd = Math.sqrt(pc.reduce((a, b) => a + (b - mean) ** 2, 0) / pc.length), cv = sd / mean * 100;
         const fi = pc.indexOf(Math.min(...pc)), si = pc.indexOf(Math.max(...pc));
-        L.push([`Fastest: km ${full[fi].km}`, `${fmtP(pc[fi])}/km`, 'g']);
-        L.push([`Slowest: km ${full[si].km}`, `${fmtP(pc[si])}/km`, 'n']);
+        L.push([`Fastest: km ${full[fi].km}`, `${fmtP(pc[fi])}${U()}`, 'g']);
+        L.push([`Slowest: km ${full[si].km}`, `${fmtP(pc[si])}${U()}`, 'n']);
         L.push([`${cv < 3 ? 'Very even pacing' : cv < 6 ? 'Steady pacing' : 'Uneven pacing'} (${Math.max(0, Math.min(100, Math.round(100 - cv * 8)))}/100)`, `Consistency score out of 100. Your km splits varied by about ${Math.round(sd)} s.`, cv < 6 ? 'g' : 'w']);
         const P = expand(r), half = r.dist / 2; let h = P.findIndex(p => p.d >= half); if (h < 1) h = 1;
         const he = P[h].e, p1 = he / (half / 1000), p2 = (r.secs - he) / (half / 1000), diff = p2 - p1;
         L.push([Math.abs(diff) < 3 ? 'Even split' : diff < 0 ? 'Negative split' : 'Positive split',
-        Math.abs(diff) < 3 ? `Both halves were about ${fmtP(avg)}/km.` : `Second half ${fmtP(p2)}/km vs first half ${fmtP(p1)}/km (${Math.round(Math.abs(diff))} s/km ${diff < 0 ? 'faster' : 'slower'}).`, Math.abs(diff) < 3 ? 'n' : diff < 0 ? 'g' : 'w']);
-        if (full.length >= 4) {
+        Math.abs(diff) < 3 ? `Both halves were about ${fmtP(avg)}${U()}.` : `Second half ${fmtP(p2)}${U()} vs first half ${fmtP(p1)}${U()}${RIDE ? '' : ` (${Math.round(Math.abs(diff))} s/km ${diff < 0 ? 'faster' : 'slower'})`}.`, Math.abs(diff) < 3 ? 'n' : diff < 0 ? 'g' : 'w']);
+        if (full.length >= 4 && !RIDE) {
           const fade = pc[pc.length - 1] - mean;
           if (fade > 10) L.push(['Faded late', `Your last full km was ${Math.round(fade)} s/km slower than your average.`, 'w']);
           else if (fade < -10) L.push(['Strong finish', `Your last full km was ${Math.round(-fade)} s/km faster than your average.`, 'g'])
         }
-      } else L.push(['Short run', 'Run at least 2 km for split insights.', 'n']);
+      } else L.push(['Short ' + actOf(r), 'Go at least 2 km for split insights.', 'n']);
       return L
     }
     let pc = null, pcDot = null;
+    let rep = null, repDrag = false, routeLayer = null, repLL = [], repCol = [], kmMarks = [];
+    function repUI(on) { $('#repBar').style.display = on ? 'block' : 'none'; $('#repOpen').style.display = on ? 'none' : 'flex'; $('#recap').classList.remove('on') }
+    function repReset() { if (rep) { cancelAnimationFrame(rep.raf); rep = null } repUI(false) }
+    function repBtn() { $('#repPP').textContent = rep && rep.playing ? 'Pause' : (rep && rep.rt >= rep.total ? 'Replay' : 'Play') }
+    function repFactor() { const v = $('#repSpd').value; return v === 'auto' ? Math.max(1, rep.total / 25) : +v }
+    function startReplay() {
+      if (!window.L || !lmap || !cur || !routeLayer) return; repReset();
+      const P = expand(cur); if (P.length < 3) return;
+      lmap.removeLayer(routeLayer); kmMarks.forEach(k => lmap.removeLayer(k.m)); if (pcDot) { lmap.removeLayer(pcDot); pcDot = null }
+      const ghost = L.polyline(repLL, { color: '#7A8791', weight: 5, opacity: .35, interactive: false }).addTo(lmap);
+      const dot = L.circleMarker(repLL[0], { radius: 9, color: '#fff', weight: 3, fillColor: '#FF6A3D', fillOpacity: 1, interactive: false }).addTo(lmap);
+      rep = { P, total: Math.max(1, P[P.length - 1].e), rt: 0, playing: true, shown: 0, segs: [], ghost, dot, last: 0, raf: 0 };
+      repUI(true); repFrame(0); repBtn(); rep.raf = requestAnimationFrame(repTick)
+    }
+    function stopReplay() {
+      if (!rep) return; cancelAnimationFrame(rep.raf);
+      if (lmap) { rep.segs.forEach(x => lmap.removeLayer(x)); lmap.removeLayer(rep.ghost); lmap.removeLayer(rep.dot); if (routeLayer) lmap.addLayer(routeLayer); kmMarks.forEach(k => lmap.addLayer(k.m)) }
+      rep = null; if (pc) { pc.x = null; paintPace() } repUI(false)
+    }
+    function repTick(t) {
+      if (!rep) return;
+      if (rep.playing) {
+        const dt = rep.last ? Math.min(.1, (t - rep.last) / 1000) : 0; rep.rt = Math.min(rep.total, rep.rt + dt * repFactor()); repFrame(rep.rt);
+        if (rep.rt >= rep.total) { rep.playing = false; repBtn(); showRecap() }
+      }
+      rep.last = t; rep.raf = requestAnimationFrame(repTick)
+    }
+    function repFrame(rt) {
+      const P = rep.P; let lo = 0, hi = P.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; P[m].e <= rt ? lo = m : hi = m }
+      const idx = rt >= P[hi].e ? hi : lo, nx = Math.min(idx + 1, P.length - 1), f = nx > idx && P[nx].e > P[idx].e ? Math.min(1, Math.max(0, (rt - P[idx].e) / (P[nx].e - P[idx].e))) : 0;
+      while (rep.shown < idx) { rep.shown++; rep.segs.push(L.polyline([repLL[rep.shown - 1], repLL[rep.shown]], { color: repCol[rep.shown], weight: 6, opacity: .95, interactive: false }).addTo(lmap)) }
+      while (rep.shown > idx) { lmap.removeLayer(rep.segs.pop()); rep.shown-- }
+      const a = repLL[idx], b = repLL[nx]; rep.dot.setLatLng([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]);
+      const d = P[idx].d + (P[nx].d - P[idx].d) * f, a6 = Math.max(0, idx - 6), dd = P[idx].d - P[a6].d, pace = dd > 15 ? (P[idx].e - P[a6].e) / (dd / 1000) : NaN;
+      kmMarks.forEach(k => { const on = lmap.hasLayer(k.m); if (d >= k.d && !on) lmap.addLayer(k.m); else if (d < k.d && on) lmap.removeLayer(k.m) });
+      $('#repRead').textContent = `${(d / 1000).toFixed(2)} km · ${isFinite(pace) ? fmtP(pace) : '--'} ${UNIT()} · ${fmtT(rt)}`;
+      if (!repDrag) $('#repSl').value = Math.round(rt / rep.total * 1000);
+      if (pc) { pc.x = d; paintPace() }
+    }
+    function showRecap() {
+      const r = cur, sp = splits(rep.P).filter(s => !s.part), best = sp.length ? sp.reduce((b, s) => s.sec < b.sec ? s : b) : null;
+      $('#recap').innerHTML = `<b>Run complete</b><div class="rcs"><div><span>${(r.dist / 1000).toFixed(2)}</span>km</div><div><span>${fmtT(r.secs)}</span>time</div><div><span>${fmtP(r.secs / (r.dist / 1000))}</span>${UNIT()}</div>${best ? `<div><span>${fmtP(best.sec)}</span>best km (#${best.km})</div>` : ''}</div>`;
+      $('#recap').classList.add('on')
+    }
     function posIdx(P, x) { let lo = 0, hi = P.length - 1; if (x <= P[0].d) return { i: 0, f: 0 }; if (x >= P[hi].d) return { i: hi - 1, f: 1 }; while (hi - lo > 1) { const m = (lo + hi) >> 1; P[m].d <= x ? lo = m : hi = m } const sp = P[hi].d - P[lo].d; return { i: lo, f: sp > 0 ? (x - P[lo].d) / sp : 0 } }
     function posAt(P, x) { const q = posIdx(P, x), a = P[q.i], b = P[Math.min(q.i + 1, P.length - 1)]; return { la: a.la + (b.la - a.la) * q.f, lo: a.lo + (b.lo - a.lo) * q.f } }
     const kmStepFor = P => P[P.length - 1].d > 15000 ? 5 : 1;
@@ -1437,11 +1639,23 @@
     function setPace(x) {
       if (!pc) return; pc.x = x; paintPace();
       const q = nearestPt(pc.pts, x);
-      $('#pcRead').textContent = `${(x / 1000).toFixed(2)} km · ${fmtP(q[1])} /km · ${fmtT(eAt(pc.P, x))} elapsed`;
+      $('#pcRead').textContent = `${(x / 1000).toFixed(2)} km · ${fmtP(q[1])} ${UNIT()} · ${fmtT(eAt(pc.P, x))} elapsed`;
       if (window.L && lmap) { const p = posAt(pc.P, x); if (!pcDot) pcDot = L.circleMarker([p.la, p.lo], { radius: 9, color: '#fff', weight: 3, fillColor: '#FF6A3D', fillOpacity: 1, interactive: false }).addTo(lmap); else pcDot.setLatLng([p.la, p.lo]) }
     }
     // rough energy estimate from the ACSM walking/running equations, using moving time only
-    function calories(P, kg) {
+    function maxSpeed(P) { let m = 0; for (let i = 6; i < P.length; i++) { const de = P[i].e - P[i - 6].e; if (de >= 3) m = Math.max(m, (P[i].d - P[i - 6].d) / de * 3.6) } return m }
+    function cycleCalories(P, kg) {
+      let k = 0;
+      for (let i = 1; i < P.length; i++) {
+        const dt = P[i].e - P[i - 1].e; if (dt <= 0 || dt > 30) continue;
+        const a = Math.max(0, i - 4), de = P[i].e - P[a].e, v = de > 0 ? (P[i].d - P[a].d) / de * 3.6 : 0;
+        const met = v < 5 ? 1.5 : v < 10 ? 3.5 : v < 16.1 ? 4 : v < 19.3 ? 6.8 : v < 22.5 ? 8 : v < 25.7 ? 10 : v < 32.2 ? 12 : 15.8;
+        k += met * kg * dt / 3600
+      }
+      return Math.round(k)
+    }
+    function calories(P, kg, act) {
+      if (act === 'ride') return cycleCalories(P, kg);
       let kcal = 0;
       for (let i = 1; i < P.length; i++) {
         const dt = P[i].e - P[i - 1].e; if (dt <= 0 || dt > 30) continue;
@@ -1485,18 +1699,20 @@
     let lmap = null;
     function showMap(P) {
       const ov = $('#ov');
-      if (!window.L) { $('#lmap').style.display = 'none'; $('#map').style.display = 'block'; ov.style.display = 'none'; drawMap(P); return }
+      if (!window.L) { $('#lmap').style.display = 'none'; $('#map').style.display = 'block'; ov.style.display = 'none'; $('#repOpen').style.display = 'none'; drawMap(P); return }
       $('#map').style.display = 'none'; $('#lmap').style.display = 'block'; ov.style.display = 'flex';
       pcDot = null; if (lmap) { lmap.remove(); lmap = null }
       lmap = L.map('lmap');
       const tl = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }).addTo(lmap);
       const done = () => { ov.style.display = 'none' }; tl.on('load', done); setTimeout(done, 6000);
       const col = paceColors(P), ll = P.map(p => [p.la, p.lo]);
-      for (let i = 1; i < P.length; i++)L.polyline([ll[i - 1], ll[i]], { color: col[i], weight: 6, opacity: .95 }).addTo(lmap);
+      lmap.fitBounds(L.latLngBounds(ll), { padding: [30, 30] });
+      repReset(); routeLayer = L.layerGroup().addTo(lmap); repLL = ll; repCol = col; kmMarks = [];
+      for (let i = 1; i < P.length; i++)L.polyline([ll[i - 1], ll[i]], { color: col[i], weight: 6, opacity: .95 }).addTo(routeLayer);
       const dot = (p, c) => L.circleMarker(p, { radius: 8, color: '#fff', weight: 3, fillColor: c, fillOpacity: 1 }).addTo(lmap);
       dot(ll[0], '#1D6FD6'); dot(ll[ll.length - 1], '#10202B');
       const ks = kmStepFor(P), tot = P[P.length - 1].d;
-      for (let k = ks; k * 1000 < tot - 150; k += ks) { const q = posAt(P, k * 1000); L.marker([q.la, q.lo], { icon: L.divIcon({ className: 'kmk', html: '<span>' + k + '</span>', iconSize: [22, 22], iconAnchor: [11, 11] }), interactive: false, keyboard: false }).addTo(lmap) }
+      for (let k = ks; k * 1000 < tot - 150; k += ks) { const q = posAt(P, k * 1000); kmMarks.push({ d: k * 1000, m: L.marker([q.la, q.lo], { icon: L.divIcon({ className: 'kmk', html: '<span>' + k + '</span>', iconSize: [22, 22], iconAnchor: [11, 11] }), interactive: false, keyboard: false }).addTo(lmap) }) }
       lmap.fitBounds(L.latLngBounds(ll), { padding: [30, 30] })
     }
 
@@ -1569,7 +1785,7 @@
       const top = (SH.cap || SH.show.date) ? y : 90;
       const it = [];
       if (SH.show.time) it.push(['Time', fmtT(r.secs)]);
-      if (SH.show.pace) it.push(['Pace /km', fmtP(r.secs / (r.dist / 1000))]);
+      if (SH.show.pace) it.push([RIDE ? 'Speed km/h' : 'Pace /km', fmtP(r.secs / (r.dist / 1000))]);
       if (SH.show.speed) it.push(['Speed km/h', (r.dist / 1000 / (r.secs / 3600)).toFixed(1)]);
       if (SH.show.best && full.length) it.push(['Best km', fmtP(Math.min(...full.map(s => s.sec)))]);
       const head = SH.layout !== 'stats', k = H < 1300 ? .72 : 1, rowH = 170 * k, headH = head ? 270 * k : 0, rows = Math.ceil(it.length / 2), bh = headH + rows * rowH, sTop = H - 90 - 40 - bh;
@@ -1586,7 +1802,7 @@
         let fs = 440; g.font = `700 ${fs}px ${F}`; const w = g.measureText(km).width; if (w > W - 2 * M) { fs *= (W - 2 * M) / w; g.font = `700 ${fs}px ${F}` }
         const cy = gTop + gh / 2 + fs * .3; g.fillStyle = ink; g.fillText(km, M, cy); g.fillStyle = mute; g.font = `600 90px ${F}`; g.fillText('kilometres', M, cy + 110)
       }
-      g.fillStyle = mute; g.font = `600 40px ${F}`; g.fillText('Run Log', M, H - 60); fitPreview()
+      g.fillStyle = mute; g.font = `600 40px ${F}`; g.fillText('Wayline', M, H - 60); fitPreview()
     }
     const dl = blob => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'run.png'; a.click() };
     $('#saveBtn').onclick = () => $('#share').toBlob(dl, 'image/png');
@@ -1599,20 +1815,20 @@
 
     /* ---------- history + detail ---------- */
     function renderList() {
-      const a = load(), L = $('#list'); L.innerHTML = '';
+      RIDE = false; const a = load(), L = $('#list'); L.innerHTML = '';
       if (!a.length) { L.innerHTML = '<p class="lbl">No runs yet. Record your first run and it will show up here.</p>'; return }
       const now = new Date(), dow = (now.getDay() + 6) % 7, ws = new Date(now.getFullYear(), now.getMonth(), now.getDate() - dow).getTime();
-      const wk = a.filter(r => r.date >= ws), wd = wk.reduce((t, r) => t + r.dist, 0), wt = wk.reduce((t, r) => t + r.secs, 0);
+      const wk = a.filter(r => r.date >= ws && actOf(r) !== 'ride'), wd = wk.reduce((t, r) => t + r.dist, 0), wt = wk.reduce((t, r) => t + r.secs, 0);
       const sm = document.createElement('div'); sm.className = 'card wk';
-      sm.innerHTML = `<span class="lbl">This week</span><div class="grid3"><div><b>${(wd / 1000).toFixed(1)}</b><span class="lbl">km</span></div><div><b>${wk.length}</b><span class="lbl">runs</span></div><div><b>${wd > 50 ? fmtP(wt / (wd / 1000)) : '--'}</b><span class="lbl">avg pace /km</span></div></div>`;
+      sm.innerHTML = `<span class="lbl">This week</span><div class="grid3"><div><b>${(wd / 1000).toFixed(1)}</b><span class="lbl">km</span></div><div><b>${wk.length}</b><span class="lbl">activities</span></div><div><b>${wd > 50 ? fmtP(wt / (wd / 1000)) : '--'}</b><span class="lbl">avg pace /km</span></div></div>`;
       L.appendChild(sm); histExtras(a, L);
-      const typ = typer(a), tag = r => { const t = typ(r); return (t ? ' · ' + t : '') + (r.imp ? ' · imported' : '') };
+      const typ = typer(a), tag = r => { const t = typ(r); return (isRun(r) ? '' : ' · ' + cap(actOf(r))) + (t ? ' · ' + t : '') + (r.imp ? ' · imported' : '') };
       let key = '';
       a.forEach(r => {
         const d = new Date(r.date), k = d.getFullYear() + '-' + d.getMonth();
         if (k !== key) { key = k; const h = document.createElement('h2'); h.textContent = d.toLocaleDateString(undefined, { month: 'long', year: 'numeric' }); L.appendChild(h) }
         const b = document.createElement('button'); b.className = 'row';
-        b.innerHTML = `<canvas class="th" width="144" height="144"></canvas><span class="mid"><span class="d">${(r.dist / 1000).toFixed(2)} km</span><br><span class="lbl">${d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}, ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}${tag(r)}</span></span><span class="rt"><span class="d">${fmtP(r.secs / (r.dist / 1000))}</span>/km<br><span class="lbl">${fmtT(r.secs)}</span></span>`;
+        b.innerHTML = `<canvas class="th" width="144" height="144"></canvas><span class="mid"><span class="d">${(r.dist / 1000).toFixed(2)} km</span><br><span class="lbl">${d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}, ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}${tag(r)}</span></span><span class="rt"><span class="d">${showP(r.secs / (r.dist / 1000), isRideR(r))}</span>${isRideR(r) ? ' km/h' : '/km'}<br><span class="lbl">${fmtT(r.secs)}</span></span>`;
         b.onclick = () => openRun(r.id); L.appendChild(b);
         try { const P = expand(r), step = Math.max(1, Math.ceil(P.length / 150)); drawRoute(b.firstChild.getContext('2d'), P.filter((_, i) => i % step === 0 || i === P.length - 1), 12, 12, 120, 120, 5, false, null) } catch (e) { }
       })
@@ -1620,11 +1836,11 @@
 
     let cur = null;
     function openRun(id) {
-      const r = load().find(x => x.id === id); if (!r) return; cur = r; show('det');
+      const r = load().find(x => x.id === id); if (!r) return; cur = r; show('det'); RIDE = isRideR(r);
       const P = expand(r), sp = splits(P), avg = r.secs / (r.dist / 1000), dt = new Date(r.date);
-      $('#dtitle').textContent = dt.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }) + ', ' + dt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      $('#dtitle').textContent = (isRun(r) ? '' : cap(actOf(r)) + ' · ') + dt.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }) + ', ' + dt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
       $('#dkm').textContent = (r.dist / 1000).toFixed(2);
-      $('#dstats').innerHTML = [['Time', fmtT(r.secs)], ['Avg pace /km', fmtP(avg)], ['Speed km/h', (r.dist / 1000 / (r.secs / 3600)).toFixed(1)]].map(x => `<div class="card"><span class="lbl">${x[0]}</span><b>${x[1]}</b></div>`).join('');
+      $('#dstats').innerHTML = [['Time', fmtT(r.secs)], RIDE ? ['Avg speed km/h', fmtP(avg)] : ['Avg pace /km', fmtP(avg)], RIDE ? ['Max speed km/h', maxSpeed(P).toFixed(1)] : ['Speed km/h', (r.dist / 1000 / (r.secs / 3600)).toFixed(1)]].map(x => `<div class="card"><span class="lbl">${x[0]}</span><b>${x[1]}</b></div>`).join('');
       $('#chips').innerHTML = analyse(r, sp).concat(runExtras(r, P, avg)).map(([t, d, k]) => `<div class="chip ${k}"><b>${t}</b><span>${d}</span></div>`).join('');
       const full = sp.filter(s => !s.part).map(s => s.sec), mn = Math.min(...full), mx = Math.max(...full);
       const mp = Math.max(...sp.map(s => s.sec / (s.dist / 1000)));
@@ -1634,14 +1850,14 @@
         return `<div class="split"><span>${s.part ? (s.dist / 1000).toFixed(2) : s.km}</span><div class="bar ${c}" style="width:${w}%"></div><span>${fmtP(p)}</span></div>`
       }).join('') || '<p class="lbl">Run 1 km or more to see splits.</p>';
       const all = load(), ef = getEff(r), pbA = pbs(all), z = zones(P, avg), zt = z[0] + z[1] + z[2];
-      renderIv(r, P);
+      renderIv(r, P); $('#pcSum').textContent = RIDE ? 'Speed' : 'Pace';
       $('#effs').innerHTML = ef.length ? ef.map(e => {
         const isPb = all.length > 1 && pbA[e.D] && pbA[e.D].id === r.id;
-        return `<div class="eff"><span>${EFFL[e.D]}${isPb ? '<span class="pb">PB</span>' : ''}</span><span><b>${fmtT(e.t)}</b> <span class="lbl">${fmtP(e.t / (e.D / 1000))}/km</span></span></div>`
+        return `<div class="eff"><span>${EFFL[e.D]}${isPb ? '<span class="pb">PB</span>' : ''}</span><span><b>${fmtT(e.t)}</b> <span class="lbl">${fmtP(e.t / (e.D / 1000))}${U()}</span></span></div>`
       }).join('') : '<p class="lbl">Run 1 km or more to see best efforts.</p>';
       $('#zones').innerHTML = zt > 30 ? `<div class="zbar">${z.map((v, i) => `<i style="width:${v / zt * 100}%;background:${ZC[i]}"></i>`).join('')}</div>` + z.map((v, i) => `<div class="zl"><span style="--c:${ZC[i]}">${ZN[i]}</span><span>${Math.round(v / zt * 100)}% · ${fmtT(v)}</span></div>`).join('') + '<p class="small" style="margin-top:6px">Compared with this run\'s own average pace: faster or slower means more than 8% away from it.</p>' : '<p class="lbl">Not enough moving data for zones.</p>';
       const sel = $('#cmpSel'); cmpLayer = null; $('#cmpOut').innerHTML = '';
-      sel.innerHTML = '<option value="">Choose a run…</option>' + all.filter(o => o.id !== r.id).map(o => `<option value="${o.id}">${new Date(o.date).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: '2-digit' })} · ${(o.dist / 1000).toFixed(2)} km · ${fmtP(o.secs / (o.dist / 1000))}/km${o.imp ? ' (imported)' : ''}</option>`).join('');
+      sel.innerHTML = '<option value="">Choose a run…</option>' + all.filter(o => o.id !== r.id && actOf(o) === actOf(r)).map(o => `<option value="${o.id}">${new Date(o.date).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: '2-digit' })} · ${(o.dist / 1000).toFixed(2)} km · ${fmtP(o.secs / (o.dist / 1000))}/km${o.imp ? ' (imported)' : ''}</option>`).join('');
       sel.onchange = () => compare(sel.value);
       requestAnimationFrame(() => { showMap(P); drawPace(P, avg) }); drawShare()
     }
@@ -1652,7 +1868,7 @@
       if (!cur) return;
       const t0 = cur.date;
       const pts = cur.pts.map(p => `<trkpt lat="${p[0]}" lon="${p[1]}"><time>${new Date(t0 + p[2] * 1000).toISOString()}</time></trkpt>`).join('');
-      const x = `<?xml version="1.0"?><gpx version="1.1" creator="Run Log" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>Run ${new Date(t0).toISOString().slice(0, 10)}</name><trkseg>${pts}</trkseg></trk></gpx>`;
+      const x = `<?xml version="1.0"?><gpx version="1.1" creator="Wayline" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>${cap(actOf(cur))} ${new Date(t0).toISOString().slice(0, 10)}</name><type>${{ run: 'running', walk: 'walking', ride: 'cycling' }[actOf(cur)]}</type><trkseg>${pts}</trkseg></trk></gpx>`;
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([x], { type: 'application/gpx+xml' })); a.download = `run-${new Date(t0).toISOString().slice(0, 10)}.gpx`; a.click()
     };
 
@@ -1717,7 +1933,7 @@
       add('Not now', 'ghost', () => { try { localStorage.setItem(NOI, 1) } catch (e) { } $('#install').style.display = 'none' });
       $('#install').style.display = 'block'
     }
-    window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); dip = e; installCard('Install Run Log for a full-screen app with no browser bar, and to open it offline.', true) });
+    window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); dip = e; installCard('Install Wayline for a full-screen app with no browser bar, and to open it offline.', true) });
     window.addEventListener('appinstalled', () => { $('#install').style.display = 'none' });
     if (/iphone|ipad|ipod/i.test(navigator.userAgent)) installCard('To install: tap the Share button in Safari, then Add to Home Screen. It opens full screen with no browser bar.', false);
     if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => { });
@@ -1738,7 +1954,7 @@
     }
     function getEff(r) { if (!effCache[r.id]) { const P = expand(r); effCache[r.id] = EFF.map(([D]) => ({ D, t: bestEffort(P, D) })).filter(e => e.t) } return effCache[r.id] }
     function pbs(a) {
-      const o = {}; EFF.forEach(([D]) => { let b = null; a.forEach(r => { const e = getEff(r).find(x => x.D === D); if (e && (!b || e.t < b.t)) b = { t: e.t, id: r.id, date: r.date } }); o[D] = b });
+      a = a.filter(isRun); const o = {}; EFF.forEach(([D]) => { let b = null; a.forEach(r => { const e = getEff(r).find(x => x.D === D); if (e && (!b || e.t < b.t)) b = { t: e.t, id: r.id, date: r.date } }); o[D] = b });
       o.long = a.reduce((b, r) => !b || r.dist > b.dist ? r : b, null); return o
     }
     function zones(P, avg) {
@@ -1750,9 +1966,9 @@
       return z
     }
     function typer(a) {
-      if (a.length < 4) return () => null; const med = x => { const s = x.slice().sort((p, q) => p - q); return s[s.length >> 1] };
+      a = a.filter(isRun); if (a.length < 4) return () => null; const med = x => { const s = x.slice().sort((p, q) => p - q); return s[s.length >> 1] };
       const md = med(a.map(r => r.dist)), mp = med(a.map(r => r.secs / (r.dist / 1000)));
-      return r => { const p = r.secs / (r.dist / 1000); return r.dist >= md * 1.3 ? 'Long run' : p <= mp * .95 ? 'Fast run' : r.dist <= md * .6 ? 'Short run' : p >= mp * 1.03 ? 'Easy run' : 'Steady run' }
+      return r => { if (!isRun(r)) return null; const p = r.secs / (r.dist / 1000); return r.dist >= md * 1.3 ? 'Long run' : p <= mp * .95 ? 'Fast run' : r.dist <= md * .6 ? 'Short run' : p >= mp * 1.03 ? 'Easy run' : 'Steady run' }
     }
     function samp(P, n) {
       const out = [], tot = P[P.length - 1].d;
@@ -1768,22 +1984,22 @@
       const all = load(), X = [], fd = x => new Date(x).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
       if (r.stopped >= 5) X.push([`Moving ${fmtT(r.secs)} · Stopped ${fmtT(r.stopped)}`, `Total elapsed ${fmtT(r.secs + r.stopped)}. Stopped time (auto-pause and manual pauses) is not counted in your pace.`, 'n']);
       const ty = typer(all)(r); if (ty) X.push([`Looks like a ${ty.toLowerCase()}`, 'A guess based on how this run compares with the rest of your history.', 'n']);
-      const others = all.filter(o => o.id !== r.id && sameRoute(P, expand(o)));
+      const others = all.filter(o => o.id !== r.id && actOf(o) === actOf(r) && sameRoute(P, expand(o)));
       if (others.length) {
         const prev = others.filter(o => o.date < r.date).sort((a, b) => b.date - a.date)[0], pace = o => o.secs / (o.dist / 1000), best = others.concat([r]).reduce((b, o) => pace(o) < pace(b) ? o : b);
         let det = '', good = false;
-        if (prev) { const dp = avg - pace(prev); good = dp < 0; det = `${Math.round(Math.abs(dp))} s/km ${dp < 0 ? 'faster' : 'slower'} than your previous run here (${fmtP(pace(prev))}/km on ${fd(prev.date)}). ` }
-        det += best.id === r.id ? 'This is your fastest run on this route.' : `Your fastest here was ${fmtP(pace(best))}/km on ${fd(best.date)}.`;
+        if (prev) { const dp = avg - pace(prev); good = dp < 0; det = (RIDE ? `${Math.abs(3600 / avg - 3600 / pace(prev)).toFixed(1)} km/h ${dp < 0 ? 'faster' : 'slower'}` : `${Math.round(Math.abs(dp))} s/km ${dp < 0 ? 'faster' : 'slower'}`) + ` than your previous run here (${fmtP(pace(prev))}${U()} on ${fd(prev.date)}). ` }
+        det += best.id === r.id ? 'This is your fastest run on this route.' : `Your fastest here was ${fmtP(pace(best))}${U()} on ${fd(best.date)}.`;
         X.push([`Same route: run number ${others.length + 1}`, det, good ? 'g' : 'n'])
       }
       if (r.iv) {
         const S = ivStats(r, P).filter(p => p.k === 'w' && p.full && p.pace);
         if (S.length >= 2) {
           const ps = S.map(p => p.pace), f = ps[0], l = ps[ps.length - 1], fi = ps.indexOf(Math.min(...ps));
-          X.push([`Intervals: ${S.length} of ${r.iv.R} ${(r.iv.lw || 'work').toLowerCase()} blocks`, `Average ${fmtP(ps.reduce((a, b) => a + b) / ps.length)}/km, fastest in round ${S[fi].r}. The last block was ${Math.round(Math.abs(l - f))} s/km ${l < f ? 'faster' : 'slower'} than the first.`, l <= f + 3 ? 'g' : 'w'])
+          X.push([`Intervals: ${S.length} of ${r.iv.R} ${(r.iv.lw || 'work').toLowerCase()} blocks`, `Average ${fmtP(ps.reduce((a, b) => a + b) / ps.length)}${U()}, fastest in round ${S[fi].r}. The last block was ${Math.round(Math.abs(l - f))} s/km ${l < f ? 'faster' : 'slower'} than the first.`, l <= f + 3 ? 'g' : 'w'])
         }
       }
-      if (opts.weight) X.push([`About ${calories(P, opts.weight)} kcal`, `Estimated energy burned at ${opts.weight} kg. A rough estimate: hills, your build and your fitness can shift it quite a bit.`, 'n']);
+      if (opts.weight) X.push([`About ${calories(P, opts.weight, actOf(r))} kcal`, `Estimated energy burned at ${opts.weight} kg. A rough estimate: hills, your build and your fitness can shift it quite a bit.`, 'n']);
       else X.push(['Calories', 'Add your body weight in the Goals tab to see an energy estimate for each run.', 'n']);
       return X
     }
@@ -1834,23 +2050,23 @@
       const n = new Date(), dow = (n.getDay() + 6) % 7, out = [];
       for (let k = cnt - 1; k >= 0; k--) {
         const s = new Date(n.getFullYear(), n.getMonth(), n.getDate() - dow - 7 * k), e = new Date(n.getFullYear(), n.getMonth(), n.getDate() - dow - 7 * k + 7),
-          rs = a.filter(r => r.date >= s.getTime() && r.date < e.getTime());
+        rs = a.filter(r => r.date >= s.getTime() && r.date < e.getTime());
         out.push({ lab: s.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }), dist: rs.reduce((t, r) => t + r.dist, 0), secs: rs.reduce((t, r) => t + r.secs, 0), n: rs.length })
       }
       return out
     }
     function histExtras(a, host) {
-      const w = weekStats(a), pb = pbs(a), d = document.createElement('div'), t = w[7].dist, lw = w[6].dist; let h = '';
+      RIDE = false; const w = weekStats(foot(a)), wr = weekStats(a.filter(isRun)), pb = pbs(a), d = document.createElement('div'), t = w[7].dist, lw = w[6].dist; let h = '';
       const fd = x => new Date(x).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }), row = (l, v, sub) => `<div class="eff"><span>${l}</span><span><b>${v}</b> <span class="lbl">${sub || ''}</span></span></div>`;
       if (lw >= 3000 && t > lw * 1.1) h += `<div class="chip w" style="margin-top:12px"><b>Weekly distance up ${Math.round((t / lw - 1) * 100)}%</b><span>This week is already ${((t - lw) / 1000).toFixed(1)} km above last week. A common rule of thumb is to keep weekly increases under about 10%.</span></div>`;
       let rc = EFF.map(([D, l]) => pb[D] ? row(l, fmtT(pb[D].t), fd(pb[D].date)) : row(l, '--', '')).join('') + (pb.long ? row('Longest run', (pb.long.dist / 1000).toFixed(2) + ' km', fd(pb.long.date)) : '');
       const base = [10000, 5000, 3000].find(D => pb[D]);
       if (base) { const T1 = pb[base].t; rc += '<div class="lbl" style="margin-top:12px">Race predictions</div>' + [[5000, '5 km'], [10000, '10 km'], [21097.5, 'Half marathon']].map(([D, l]) => row(l, fmtT(D === base ? T1 : T1 * Math.pow(D / base, 1.06)), '')).join('') + `<p class="small">Estimated from your best ${base / 1000} km using the Riegel formula. Real race times depend on training for the distance.</p>` }
       h += `<details open><summary>Records &amp; predictions</summary><div class="card">${rc}</div></details>`;
-      h += '<details open><summary>Last 8 weeks</summary><div class="lbl">Distance (km)</div><canvas id="wkbars"></canvas><div class="lbl" style="margin-top:8px">Average pace (/km)</div><canvas id="wkpace"></canvas></details>';
+      h += '<details open><summary>Last 8 weeks</summary><div class="lbl">Distance (km)</div><canvas id="wkbars"></canvas><div class="lbl" style="margin-top:8px">Average pace of runs (/km)</div><canvas id="wkpace"></canvas></details>';
       d.innerHTML = h; host.appendChild(d);
       drawBars($('#wkbars'), w.map(x => x.lab), w.map(x => x.dist / 1000), v => v.toFixed(1));
-      drawTrend($('#wkpace'), w.map(x => x.lab), w.map(x => x.n && x.dist > 50 ? x.secs / (x.dist / 1000) : null))
+      drawTrend($('#wkpace'), w.map(x => x.lab), wr.map(x => x.n && x.dist > 50 ? x.secs / (x.dist / 1000) : null))
     }
     function parseGpx(txt) {
       const doc = new DOMParser().parseFromString(txt, 'application/xml'), tp = [...doc.getElementsByTagName('trkpt')];
@@ -1863,7 +2079,9 @@
         if (prev) { const dt = (t - prev.t) / 1000; if (dt <= 0) continue; e += Math.min(dt, 15); d += hav(prev, { la, lo }) }
         prev = { la, lo, t }; pts.push([+la.toFixed(6), +lo.toFixed(6), Math.round(e * 10) / 10, Math.round(d)])
       }
-      return { id: Date.now(), date: t0, secs: e, dist: d, gap: 0, stopped: 0, imp: 1, pts }
+      const ty = ((doc.getElementsByTagName('type')[0] || {}).textContent || '').toLowerCase(), v = d / Math.max(1, e);
+      const act = /cycl|bik|ride/.test(ty) ? 'ride' : /walk|hik/.test(ty) ? 'walk' : /run/.test(ty) ? 'run' : (v > 5.2 ? 'ride' : v < 2 ? 'walk' : 'run');
+      return { id: Date.now(), date: t0, secs: e, dist: d, gap: 0, stopped: 0, imp: 1, act, pts }
     }
     $('#impGpx').onclick = () => $('#gpxFile').click();
     $('#gpxFile').onchange = async ev => {
@@ -1906,10 +2124,13 @@
     }
     document.addEventListener('visibilitychange', syncPre);
 
+    let duckT = null, duckN = 0;
+    function duckOn() { try { if (opts.duck !== false && navigator.audioSession) { navigator.audioSession.type = 'transient'; duckN++; clearTimeout(duckT); duckT = setTimeout(() => duckOff(true), 20000) } } catch (e) { } }
+    function duckOff(force) { try { if (!navigator.audioSession) return; duckN = force ? 0 : Math.max(0, duckN - 1); if (duckN === 0) { clearTimeout(duckT); navigator.audioSession.type = 'auto' } } catch (e) { } }
     function say(t) {
       try {
         if (!window.speechSynthesis) return; const u = new SpeechSynthesisUtterance(t); u.volume = opts.vol ?? 1; u.rate = opts.rate ?? 1;
-        const v = opts.vname && speechSynthesis.getVoices().find(x => x.name === opts.vname); if (v) { u.voice = v; u.lang = v.lang } speechSynthesis.speak(u)
+        const v = opts.vname && speechSynthesis.getVoices().find(x => x.name === opts.vname); if (v) { u.voice = v; u.lang = v.lang } duckOn(); u.onend = u.onerror = () => setTimeout(duckOff, 500); speechSynthesis.speak(u)
       } catch (e) { }
     }
     function spokenDur(s) {
@@ -1918,9 +2139,9 @@
     }
     function announce(k) {
       const P = run.pts, l = splits(P)[k - 1]; beep(880, .15); vib(120);
-      setTimeout(() => say(`${k} kilometre${k > 1 ? 's' : ''}. Time ${spokenDur(P[P.length - 1].e)}.` + (l ? ` Last kilometre ${spokenDur(l.sec)}.` : '')), 300)
+      setTimeout(() => say(`${k} kilometre${k > 1 ? 's' : ''}. Time ${spokenDur(P[P.length - 1].e)}.` + (l ? (run.act === 'ride' ? ` Last kilometre ${(3600 / l.sec).toFixed(1)} kilometres per hour.` : ` Last kilometre ${spokenDur(l.sec)}.`) : '')), 300)
     }
-    function beep(f, d) { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); const o = AC.createOscillator(), g = AC.createGain(); o.frequency.value = f; o.type = 'square'; g.gain.value = .1 + (opts.vol ?? 1) * .35; o.connect(g); g.connect(AC.destination); o.start(); o.stop(AC.currentTime + d) } catch (e) { } }
+    function beep(f, d) { duckOn(); setTimeout(duckOff, d * 1000 + 400); try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); const o = AC.createOscillator(), g = AC.createGain(); o.frequency.value = f; o.type = 'square'; g.gain.value = .1 + (opts.vol ?? 1) * .35; o.connect(g); g.connect(AC.destination); o.start(); o.stop(AC.currentTime + d) } catch (e) { } }
     const vib = ms => { try { navigator.vibrate && navigator.vibrate(ms) } catch (e) { } };
     function countdown(fn) {
       const o = $('#cd'), n = $('#cdn'); o.style.display = 'flex'; let i = 3;
@@ -1996,13 +2217,13 @@
     function ivStats(r, P) { return r.iv.ph.filter(p => p.s < r.secs - 1).map(p => { const e = Math.min(p.e, r.secs), d = dAt(P, e) - dAt(P, p.s), t = e - p.s; return { ...p, t, d, pace: d > 20 ? t / (d / 1000) : null, full: p.e <= r.secs + 1 } }) }
     function renderIv(r, P) {
       const sec = $('#ivSec'); if (!r.iv) { sec.style.display = 'none'; return } sec.style.display = 'block';
-      $('#ivOut').innerHTML = '<table class="cmpt"><tr><th>Phase</th><th>Time</th><th>Distance</th><th>Pace</th></tr>' + ivStats(r, P).map(p => `<tr><td>${p.n}${p.r ? ' ' + p.r : ''}</td><td>${fmtT(p.t)}</td><td>${Math.round(p.d)} m</td><td>${p.pace ? fmtP(p.pace) : '--'}</td></tr>`).join('') + '</table>'
+      $('#ivOut').innerHTML = '<table class="cmpt"><tr><th>Phase</th><th>Time</th><th>Distance</th><th>' + (RIDE ? 'Speed' : 'Pace') + '</th></tr>' + ivStats(r, P).map(p => `<tr><td>${p.n}${p.r ? ' ' + p.r : ''}</td><td>${fmtT(p.t)}</td><td>${Math.round(p.d)} m</td><td>${p.pace ? fmtP(p.pace) : '--'}</td></tr>`).join('') + '</table>'
     }
 
     /* --- target pace --- */
     function paceTick() {
       const tg = $('#tgt');
-      if (!opts.tp || st !== 'running' || (run && run.iv && (!ivCur || ivCur.k !== 'w'))) { tg.style.display = 'none'; devSince = 0; return }
+      if (!opts.tp || st !== 'running' || (run && run.act === 'ride') || (run && run.iv && (!ivCur || ivCur.k !== 'w'))) { tg.style.display = 'none'; devSince = 0; return }
       const cp = curPace(); tg.style.display = 'block';
       if (!isFinite(cp)) { tg.textContent = `Target ${fmtP(opts.tp)}/km`; tg.className = 'tgt'; devSince = 0; return }
       const df = cp - opts.tp, cls = Math.abs(df) <= opts.tol ? 'ok' : df > 0 ? 'slow' : 'fast';
@@ -2013,14 +2234,14 @@
     }
 
     /* --- run setup UI --- */
-    function weekDist() { return weekStats(load(), 1)[0].dist }
+    function weekDist() { return weekStats(foot(load()), 1)[0].dist }
     function nextSession() {
       const pl = opts.plan; if (!pl || !PLANS[pl.id]) return null; const W = PLANS[pl.id].weeks;
       for (let w = 0; w < W.length; w++)for (let x = 0; x < W[w].length; x++)if (!pl.done[`${w}-${x}`]) return { w, s: x, se: W[w][x] }; return null
     }
     function planCount() { const pl = opts.plan, W = PLANS[pl.id].weeks; return [Object.keys(pl.done).length, W.reduce((t, w) => t + w.length, 0)] }
     function loadSession(w, x) {
-      const se = PLANS[opts.plan.id].weeks[w][x];
+      const se = PLANS[opts.plan.id].weeks[w][x]; opts.act = 'run'; actLabels(); [...$('#actSeg').children].forEach(b => b.classList.toggle('on', b.dataset.v === 'run'));
       if (se.iv) { opts.mode = 'iv'; opts.iv = Object.assign({}, se.iv); opts.dgoal = 0 } else { opts.mode = 'free'; opts.dgoal = se.km }
       opts.pend = { id: opts.plan.id, w, s: x }; saveOpts(); syncSetup(); show('rec'); toast('Session loaded. Tap START when ready.')
     }
@@ -2058,7 +2279,7 @@
     $('#clrPend').onclick = () => { opts.pend = null; saveOpts(); syncSetup() };
 
     /* --- streak, achievements, saving a run --- */
-    function streakNow(a) { const G = (opts.goal || 0) * 1000; if (!G) return 0; const w = weekStats(a, 52); let i = w.length - 1, n = 0; if (w[i].dist >= G) n++; i--; while (i >= 0 && w[i].dist >= G) { n++; i-- } return n }
+    function streakNow(a) { const G = (opts.goal || 0) * 1000; if (!G) return 0; const w = weekStats(foot(a), 52); let i = w.length - 1, n = 0; if (w[i].dist >= G) n++; i--; while (i >= 0 && w[i].dist >= G) { n++; i-- } return n }
     const need = (D, lim) => (a, c) => { const b = c.pb[D]; return [!!b && b.t < lim, b ? 'Best ' + fmtT(b.t) : 'Not yet'] };
     const big = (n, l) => a => { const m = Math.max(0, ...a.map(r => r.dist)) / 1000; return [m >= n, Math.min(m, n).toFixed(1) + '/' + l + ' km'] };
     const tot = n => a => { const k = a.reduce((t, r) => t + r.dist, 0) / 1000; return [k >= n, Math.min(k, n).toFixed(0) + '/' + n + ' km'] };
@@ -2070,10 +2291,10 @@
     ['p1', 'Fast km', 'Run a km in under 5:00', need(1000, 300)], ['p5a', '5K under 30', 'Run 5 km in under 30:00', need(5000, 1800)], ['p5b', '5K under 25', 'Run 5 km in under 25:00', need(5000, 1500)], ['p10', '10K under 60', 'Run 10 km in under 60:00', need(10000, 3600)],
     ['str4', '4-week streak', 'Hit your weekly goal 4 weeks in a row', (a, c) => { const b = Math.max(opts.bestStreak || 0, c.streak); return [b >= 4, Math.min(b, 4) + '/4 weeks'] }],
     ['plan', 'Plan finisher', 'Complete a training plan', () => [!!opts.planDone, opts.planDone ? 'Done' : 'Not yet']]];
-    function earnedList(a) { const c = { pb: pbs(a), streak: streakNow(a) }; return ACH.map(x => { const [d, p] = x[3](a, c); return { id: x[0], label: x[1], desc: x[2], done: d, prog: p } }) }
+    function earnedList(a) { const c = { pb: pbs(a), streak: streakNow(a) }; a = a.filter(isRun); return ACH.map(x => { const [d, p] = x[3](a, c); return { id: x[0], label: x[1], desc: x[2], done: d, prog: p } }) }
     const earned = a => new Set(earnedList(a).filter(x => x.done).map(x => x.id));
     function commitRun(rec, r) {
-      const before = earned(load()); if (r.iv) rec.iv = r.iv; if (r.ps) rec.ps = r.ps;
+      const before = earned(load()); rec.act = r.act || 'run'; if (r.iv) rec.iv = r.iv; if (r.ps) rec.ps = r.ps;
       const all = load(); all.unshift(rec); save(all);
       const sn = streakNow(all); if (sn > (opts.bestStreak || 0)) opts.bestStreak = sn;
       let msg = 'Run saved'; const ps = r.ps, pl = opts.plan;
@@ -2093,7 +2314,7 @@
     /* --- Goals tab --- */
     const ring = p => `<svg width="110" height="110" viewBox="0 0 120 120"><circle cx="60" cy="60" r="50" fill="none" style="stroke:var(--line)" stroke-width="12"/><circle cx="60" cy="60" r="50" fill="none" style="stroke:var(--go)" stroke-width="12" stroke-linecap="round" stroke-dasharray="${314.16 * Math.min(p, 1)} 314.16" transform="rotate(-90 60 60)"/><text x="60" y="68" text-anchor="middle" font-size="26" font-weight="700" style="fill:var(--ink);font-family:var(--num)">${Math.round(p * 100)}%</text></svg>`;
     function renderGoals() {
-      const a = load(), w = weekStats(a, 1)[0], G = opts.goal || 0, sn = streakNow(a);
+      const a = load(), w = weekStats(foot(a), 1)[0], G = opts.goal || 0, sn = streakNow(a);
       if (sn > (opts.bestStreak || 0)) { opts.bestStreak = sn; saveOpts() }
       $('#goalCard').innerHTML = `<div style="display:flex;align-items:center;gap:16px">${ring(G ? w.dist / (G * 1000) : 0)}<div style="flex:1"><div class="lbl">This week</div><b class="gv">${(w.dist / 1000).toFixed(1)}${G ? ' / ' + G : ''} km</b>${G ? `<div class="lbl">Streak: ${sn} week${sn === 1 ? '' : 's'}${opts.bestStreak > sn ? ' · best ' + opts.bestStreak : ''}</div>` : '<div class="lbl">Set a weekly goal to track progress and streaks.</div>'}</div></div><div class="frow" style="grid-template-columns:1fr"><label>Weekly goal (km)<input class="in" id="goalIn" inputmode="decimal" placeholder="e.g. 20" value="${G || ''}"></label></div>`;
       $('#goalIn').onchange = e => { opts.goal = Math.max(0, +e.target.value || 0); saveOpts(); renderGoals(); renderRec() };
@@ -2130,7 +2351,19 @@
     }
 
     /* ---------- voice settings ---------- */
-    opts = Object.assign({ vol: 1, rate: 1, vname: '' }, opts);
+    opts = Object.assign({ act: 'run', vol: 1, rate: 1, vname: '', duck: true }, opts);
+    $('#vDuck').checked = opts.duck !== false; $('#vDuck').onchange = e => { opts.duck = e.target.checked; saveOpts() };
+    if (!navigator.audioSession) $('#vDuckNote').textContent = '(not offered by this browser, so your phone decides)';
+    function actLabels() {
+      const ride = (run ? run.act : opts.act) === 'ride';
+      $('#paceLbl').textContent = ride ? 'Speed km/h' : 'Pace /km'; $('#lpl').textContent = ride ? 'speed km/h' : 'pace /km';
+      const al = $('#avgLine'); al.firstChild.textContent = ride ? 'Average speed ' : 'Average pace '; al.lastChild.textContent = ride ? ' km/h' : ' /km'
+    }
+    [['run', 'Run'], ['walk', 'Walk'], ['ride', 'Ride']].forEach(([v, t]) => {
+      const b = document.createElement('button'); b.className = 'ghost' + (opts.act === v ? ' on' : ''); b.dataset.v = v; b.textContent = t;
+      b.onclick = () => { opts.act = v; saveOpts(); [...$('#actSeg').children].forEach(x => x.classList.toggle('on', x === b)); actLabels(); $('#status').textContent = v === 'ride' ? 'Ride: speed is shown in km/h. Target-pace alerts are for runs and walks.' : 'Tap Start, then keep this screen open while you run.' };
+      $('#actSeg').appendChild(b)
+    });
     function fillVoices() {
       const sel = $('#vSel'), all = speechSynthesis.getVoices(), lg = (navigator.language || 'en').slice(0, 2).toLowerCase();
       let vs = all.filter(v => v.lang.toLowerCase().startsWith(lg)); if (!vs.length) vs = all;
@@ -2162,6 +2395,7 @@
 
 
     /* ---------- body weight + draggable pace chart ---------- */
+    $('#dimSel').value = opts.dim || 'light'; $('#dimSel').onchange = e => { opts.dim = e.target.value; saveOpts() };
     $('#wtIn').value = opts.weight || '';
     $('#wtIn').onchange = e => { opts.weight = Math.max(0, Math.min(300, +e.target.value || 0)); saveOpts(); e.target.value = opts.weight || '' };
     {
@@ -2171,6 +2405,24 @@
       cv.addEventListener('pointermove', e => { if (down) at(e) });
       ['pointerup', 'pointercancel'].forEach(t => cv.addEventListener(t, () => { down = false }))
     }
+
+
+    /* ---------- route replay controls ---------- */
+    $('#repOpen').onclick = startReplay;
+    $('#repX').onclick = stopReplay;
+    $('#repPP').onclick = () => {
+      if (!rep) return;
+      if (rep.playing) rep.playing = false;
+      else { if (rep.rt >= rep.total) { rep.rt = 0; $('#recap').classList.remove('on') } rep.playing = true }
+      repBtn()
+    };
+    {
+      const sl = $('#repSl');
+      sl.addEventListener('pointerdown', () => { repDrag = true });
+      ['pointerup', 'pointercancel', 'change'].forEach(t => sl.addEventListener(t, () => { repDrag = false }));
+      sl.oninput = () => { if (!rep) return; rep.rt = sl.value / 1000 * rep.total; $('#recap').classList.remove('on'); repFrame(rep.rt); repBtn() }
+    }
+    $('#recap').onclick = () => $('#recap').classList.remove('on');
 
     syncSetup();
     buttons(); ui(); checkRecover();
